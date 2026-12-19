@@ -30,6 +30,8 @@ import re
 import urllib.parse
 from typing import Any
 
+from cleaner_version import VERSION_TUPLE
+
 REPO = "vladcodex/swept"
 API_URL = "https://api.github.com/repos/{}/releases/latest".format(REPO)
 RELEASES_URL = "https://github.com/{}/releases/latest".format(REPO)
@@ -59,8 +61,11 @@ _VERSION_RE = re.compile(
     r"(?<![\d.])(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?(?:\.\d{1,4})?(?![\d.])")
 
 # Запасное значение: используется, если строку версии не удалось прочитать
-# из интерфейсных ресурсов. Должно совпадать с build.py (VERSION).
-FALLBACK_VERSION = (1, 5, 5)
+# из интерфейсных ресурсов. Берётся из cleaner_version, чтобы не расходиться
+# со сборкой. Ровно три числа — как у parse_version: иначе current_version()
+# возвращал бы кортеж разной длины в зависимости от того, прочитались ли
+# ресурсы, а сравнение версий ждёт одну и ту же форму.
+FALLBACK_VERSION = VERSION_TUPLE[:3]
 
 
 def parse_version(text) -> tuple[int, ...]:
@@ -132,9 +137,18 @@ def safe_url(url) -> str:
     try:
         parts = urllib.parse.urlsplit(str(url or "").strip())
         host = (parts.hostname or "").lower()
+        port = parts.port
     except ValueError:
         return RELEASES_URL
     if parts.scheme.lower() != "https" or host not in ALLOWED_HOSTS:
+        return RELEASES_URL
+    # "https://evil.example@github.com/x" ведёт на github.com, но в строке
+    # виден чужой хост: поле html_url приходит из сетевого ответа, поэтому
+    # такой «почтовый» адрес мог бы стать правдоподобной фишинговой ссылкой.
+    # Нестандартный порт тоже не нужен — он не имеет отношения к релизам.
+    if parts.username is not None or parts.password is not None:
+        return RELEASES_URL
+    if port not in (None, 443):
         return RELEASES_URL
     return urllib.parse.urlunsplit(parts)
 
@@ -152,13 +166,16 @@ def _fetch_latest_release() -> dict:
     import urllib.error
     import urllib.request
 
-    request = urllib.request.Request(API_URL, headers={
+    request = urllib.request.Request(API_URL, headers={  # noqa: S310 - схема задана константой
         "Accept": "application/vnd.github+json",
         # GitHub требует осмысленный User-Agent и не отдаёт ответ без него.
         "User-Agent": "Swept/{}".format(current_version_text()),
     })
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        # Адрес не приходит извне: это константа API_URL
+        # (https://api.github.com/...), а редирект проверяется ниже по geturl().
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310  # nosec B310
             # Редирект мог увести на http — тогда соединение уже не защищено,
             # и ответ нельзя считать доверенным.
             final_url = response.geturl() or API_URL

@@ -157,6 +157,124 @@ JOURNAL_SETTING = "TweakJournal"
 # по самым старым пунктам.
 JOURNAL_MAX_KEYS = 64
 
+# Значения HKLM, которые программа имеет право вернуть при откате.
+#
+# Журнал лежит в настройках ПОЛЬЗОВАТЕЛЯ (HKCU или settings.json портативной
+# сборки) — то есть в месте, куда может писать любой процесс этого
+# пользователя. Раньше откат брал ветку, путь и имя значения прямо из JSON и
+# писал их от имени администратора: подделанная запись вида
+# {"hive":"HKLM","path":"...\\CurrentVersion\\Run","name":"Evil"} заставляла
+# программу с повышенными правами прописать автозапуск — то есть обойти UAC.
+# Теперь HKLM-откат ограничен ровно теми значениями, которые пишут сами твики.
+# HKCU не ограничивается: запись в свою ветку не даёт прав, которых у
+# пользователя нет.
+_UNDO_HKLM_TARGETS = frozenset({
+    (r"software\policies\microsoft\windows\datacollection", "allowtelemetry"),
+    (r"software\policies\microsoft\windows\datacollection", "maxtelemetryallowed"),
+    (r"software\microsoft\windows\currentversion\policies\datacollection",
+     "allowtelemetry"),
+    (r"software\microsoft\windows\windows error reporting", "disabled"),
+    # Windows 11 25H2 / 26H2 (build >= 26200)
+    # WindowsAI: Recall, Click to Do, агент Параметров
+    (r"software\policies\microsoft\windows\windowsai", "disableaidataanalysis"),
+    (r"software\policies\microsoft\windows\windowsai", "allowrecallenablement"),
+    (r"software\policies\microsoft\windows\windowsai", "disableclicktodo"),
+    (r"software\policies\microsoft\windows\windowsai", "disablesettingsagent"),
+    # Paint: Cocreator, Generative Fill, Image Creator
+    (r"software\microsoft\windows\currentversion\policies\paint",
+     "disablecocreator"),
+    (r"software\microsoft\windows\currentversion\policies\paint",
+     "disablegenerativefill"),
+    (r"software\microsoft\windows\currentversion\policies\paint",
+     "disableimagecreator"),
+    # CloudContent: реклама и рекомендации Microsoft
+    (r"software\policies\microsoft\windows\cloudcontent",
+     "disablewindowsconsumerfeatures"),
+    (r"software\policies\microsoft\windows\cloudcontent",
+     "disableconsumeraccountstatecontent"),
+    (r"software\policies\microsoft\windows\cloudcontent", "disablesoftlanding"),
+    (r"software\policies\microsoft\windows\cloudcontent",
+     "disablecloudoptimizedcontent"),
+    # Windows Search: поиск без веба, облака, геолокации и подсказок
+    (r"software\policies\microsoft\windows\windows search", "disablewebsearch"),
+    (r"software\policies\microsoft\windows\windows search",
+     "connectedsearchuseweb"),
+    (r"software\policies\microsoft\windows\windows search", "allowcloudsearch"),
+    (r"software\policies\microsoft\windows\windows search",
+     "allowsearchtouselocation"),
+    (r"software\policies\microsoft\windows\windows search",
+     "enabledynamiccontentinwsb"),
+    # Start / виджеты
+    (r"software\policies\microsoft\windows\explorer", "hiderecommendedsection"),
+    (r"software\policies\microsoft\dsh", "allownewsandinterests"),
+    # Delivery Optimization: без P2P-раздачи
+    (r"software\policies\microsoft\windows\deliveryoptimization",
+     "downloadmode"),
+})
+
+# Значения HKCU, которые программа имеет право вернуть при откате.
+#
+# Список собран из всех вызовов _reg_write(HKEY_CURRENT_USER, ...) в этом
+# модуле. HKCU тоже нужно ограничивать: при повышении прав через ввод
+# учётных данных другой (административной) учётной записи Swept пишет в её
+# ветку HKCU, а подделанная запись вида {"hive":"HKCU","path":"...\Run"}
+# прописала бы автозапуск в профиль администратора.
+_UNDO_HKCU_TARGETS = frozenset({
+    (r"software\microsoft\windows\currentversion\advertisinginfo",
+     "enabled"),
+    (r"software\microsoft\windows\currentversion\contentdeliverymanager",
+     "softlandingenabled"),
+    (r"software\microsoft\windows\currentversion\contentdeliverymanager",
+     "systempanesuggestionsenabled"),
+    (r"software\microsoft\windows\currentversion\contentdeliverymanager",
+     "subscribedcontent-338389enabled"),
+    (r"software\microsoft\windows\currentversion\contentdeliverymanager",
+     "subscribedcontent-310093enabled"),
+    (r"software\microsoft\windows\currentversion\contentdeliverymanager",
+     "rotatinglockscreenenabled"),
+    (r"software\microsoft\windows\currentversion\backgroundaccessapplications",
+     "globaluserdisabled"),
+    (r"software\microsoft\windows\currentversion\search",
+     "backgroundappglobaltoggle"),
+    (r"system\gameconfigstore", "gamedvr_enabled"),
+    (r"software\microsoft\windows\currentversion\gamedvr",
+     "appcaptureenabled"),
+    (r"software\microsoft\windows\currentversion\explorer\serialize",
+     "startupdelayinmsec"),
+    (r"software\microsoft\windows\currentversion\explorer\visualeffects",
+     "visualfxsetting"),
+    (r"software\microsoft\windows\currentversion\explorer\advanced",
+     "taskbarda"),
+    (r"software\policies\microsoft\dsh", "allownewsandinterests"),
+    (r"software\policies\microsoft\windows\windowscopilot",
+     "turnoffwindowscopilot"),
+    (r"software\policies\microsoft\windows\explorer",
+     "disablesearchboxsuggestions"),
+    (r"software\microsoft\windows\currentversion\searchsettings",
+     "isdynamicsearchboxenabled"),
+})
+
+# Ветки, которые откат вправе трогать. HKCR/HKU/HKCC отвергаются: твики
+# туда не пишут, а подделанный журнал получил бы запись в классы COM или
+# чужие кусты от имени администратора.
+_UNDO_ALLOWED_HIVES = frozenset({"HKCU", "HKLM"})
+# Типы значений, допустимые в журнале: стандартные скалярные/списковые типы.
+# Служебные (REG_LINK, REG_RESOURCE_LIST и т. п.) откату не нужны.
+_UNDO_ALLOWED_TYPES = frozenset({1, 2, 3, 4, 7, 11})
+# Пределы на поля записи и число записей: подделанный журнал не должен
+# превращаться в гигантский объём работы или строку реестра на мегабайты.
+_UNDO_MAX_PATH = 512
+_UNDO_MAX_NAME = 255
+_UNDO_MAX_STR = 4096
+_UNDO_MAX_LIST = 64
+_UNDO_MAX_ENTRIES = 256
+# Какие записи штатных утилит допустимы под каким пунктом оптимизации.
+_UTIL_KIND_KEYS = {
+    "power": "power",
+    "hibernate": "hibernate",
+    "reserved_storage": "win11_reserved_storage",
+}
+
 # Активный сбор: {"key": ..., "entries": [...]} или None, когда не собираем.
 _journal: dict | None = None
 _journal_key: str | None = None
@@ -257,9 +375,11 @@ def _journal_save(data: dict) -> bool:
     """Пишет журнал в настройки. True — запись удалась."""
     import json
     # Обрезаем самые старые пункты, если журнал разросся: ключи в JSON
-    # хранятся в порядке добавления, поэтому «старые» — это первые.
-    if len(data) > JOURNAL_MAX_KEYS:
-        for stale in list(data)[:len(data) - JOURNAL_MAX_KEYS]:
+    # хранятся в порядке добавления, поэтому «старые» — это первые. Служебный
+    # __meta__ (даты снимков) из усечения исключаем — он не должен теряться.
+    ordered = [k for k in data if k != "__meta__"]
+    if len(ordered) > JOURNAL_MAX_KEYS:
+        for stale in ordered[:len(ordered) - JOURNAL_MAX_KEYS]:
             data.pop(stale, None)
     try:
         return settings.get_settings().set(
@@ -311,7 +431,10 @@ def journal_snapshot() -> dict:
     meta = data.get("__meta__") if isinstance(data.get("__meta__"), dict) else {}
     result = {}
     for key, entries in data.items():
-        if key == "__meta__" or not isinstance(entries, list) or not entries:
+        # Ключи не из списка оптимизаций — мусор или подделка: такой снимок
+        # не показываем и не предлагаем откатывать.
+        if (key == "__meta__" or get_optimization(key) is None
+                or not isinstance(entries, list) or not entries):
             continue
         result[key] = {"count": len(entries), "at": meta.get(key, "")}
     return result
@@ -341,20 +464,73 @@ def journal_clear(key: str | None = None) -> bool:
     return _journal_save(data)
 
 
+def _undo_value_ok(vtype: int, value) -> bool:
+    """Проверяет, что тип значения допустим и значение ему соответствует."""
+    if vtype in (1, 2):  # REG_SZ / REG_EXPAND_SZ
+        return (isinstance(value, str) and len(value) <= _UNDO_MAX_STR
+                and "\x00" not in value)
+    if vtype == 3:  # REG_BINARY
+        return isinstance(value, (bytes, bytearray)) and len(value) <= _UNDO_MAX_STR
+    if vtype == 4:  # REG_DWORD
+        return (isinstance(value, int) and not isinstance(value, bool)
+                and 0 <= value <= 0xFFFFFFFF)
+    if vtype == 11:  # REG_QWORD
+        return (isinstance(value, int) and not isinstance(value, bool)
+                and 0 <= value <= 0xFFFFFFFFFFFFFFFF)
+    if vtype == 7:  # REG_MULTI_SZ
+        return (isinstance(value, list) and len(value) <= _UNDO_MAX_LIST
+                and all(isinstance(item, str) and len(item) <= _UNDO_MAX_STR
+                        and "\x00" not in item for item in value))
+    return False
+
+
 def _undo_reg_entry(entry: dict) -> tuple[bool, str]:
     """Возвращает одно значение реестра к прежнему состоянию."""
-    hive = _hive_from_name(str(entry.get("hive") or ""))
-    path = str(entry.get("path") or "")
-    name = str(entry.get("name") or "")
-    if hive is None or not path or not name:
+    if not isinstance(entry, dict):
         return False, "bad entry"
+    raw_hive = str(entry.get("hive") or "").strip().upper()
+    # Откат пишет только в HKCU и в белый список HKLM. HKCR/HKU/HKCC и любые
+    # другие имена отвергаются до разбора пути и до обращения к реестру.
+    if raw_hive not in _UNDO_ALLOWED_HIVES:
+        return False, "hive is not allowed for undo"
+    hive = _hive_from_name(raw_hive)
+    path = entry.get("path")
+    name = entry.get("name")
+    if (hive is None or not isinstance(path, str) or not isinstance(name, str)):
+        return False, "bad entry"
+    path = path.strip("\\")
+    if (not path or not name or len(path) > _UNDO_MAX_PATH
+            or len(name) > _UNDO_MAX_NAME
+            or "\\" in name or "/" in path or "/" in name
+            or any(ord(ch) < 32 for ch in path + name)):
+        return False, "bad entry"
+    # Подделанный журнал не должен превращаться в запись в HKLM/HKCU от
+    # админа: цель обязана совпадать с одним из значений, которые пишут
+    # сами твики (см. _UNDO_HKLM_TARGETS / _UNDO_HKCU_TARGETS).
+    target = (path.lower(), name.lower())
+    allowed = (_UNDO_HKLM_TARGETS if raw_hive == "HKLM"
+               else _UNDO_HKCU_TARGETS)
+    if target not in allowed:
+        return False, "hk target is not a tweak value"
     exists = entry.get("exists")
     if exists is None:
         return False, i18n.t("undo.no_admin")
+    if not isinstance(exists, bool):
+        return False, "bad entry"
     try:
         if exists:
-            vtype = int(entry.get("type") or winreg.REG_DWORD)
-            value = _decode_value(entry.get("value"))
+            raw_type = entry.get("type")
+            if isinstance(raw_type, bool) or not isinstance(raw_type, int):
+                return False, "bad value type"
+            vtype = raw_type
+            if vtype not in _UNDO_ALLOWED_TYPES:
+                return False, "bad value type"
+            try:
+                value = _decode_value(entry.get("value"))
+            except Exception:  # noqa: BLE001 - битый base64 из журнала
+                return False, "bad value"
+            if not _undo_value_ok(vtype, value):
+                return False, "bad value"
             with winreg.CreateKeyEx(hive, path, 0, winreg.KEY_SET_VALUE) as key:
                 winreg.SetValueEx(key, name, 0, vtype, value)
         else:
@@ -390,6 +566,17 @@ def _undo_util_entry(entry: dict) -> tuple[bool, str]:
             return True, ""
         code, out = _run([powercfg, "/h", "on"])
         return _util_result(code, out)
+    if kind == "reserved_storage":
+        # Зарезервированное хранилище было выключено до нас — возвращать
+        # нечего. В командную строку подставляется только фиксированное
+        # значение /State:Enabled, никаких строк из JSON.
+        if not entry.get("prev"):
+            return True, ""
+        dism = system_tool("dism.exe")
+        code, out = _run([dism, "/English", "/Online",
+                          "/Set-ReservedStorageState", "/State:Enabled"],
+                         timeout=600)
+        return _util_result(code, out)
     return False, "unknown entry"
 
 
@@ -401,10 +588,14 @@ def undo_optimization(key: str, on_log=None) -> tuple[int, int, str]:
     возвращённые записи из журнала удаляются: повторный откат не должен
     пытаться вернуть то, что уже вернули.
     """
+    if get_optimization(key) is None:
+        return 0, 0, "unknown optimization"
     data = _journal_load()
     entries = data.get(key)
     if not isinstance(entries, list) or not entries:
         return 0, 0, i18n.t("undo.nothing")
+    if len(entries) > _UNDO_MAX_ENTRIES:
+        return 0, 0, "journal entry limit exceeded"
     if on_log:
         on_log(i18n.t("log.undo_start", i18n.fld(get_optimization(key) or {},
                                                  "title"), len(entries)))
@@ -412,10 +603,19 @@ def undo_optimization(key: str, on_log=None) -> tuple[int, int, str]:
     # Обратный порядок: если один и тот же ключ писали дважды, последняя
     # запись описывает состояние непосредственно перед нами.
     for entry in reversed(entries):
+        if not isinstance(entry, dict):
+            failed += 1
+            last_error = "bad entry"
+            left.append(entry)
+            continue
         if entry.get("kind") == "reg":
             ok, msg = _undo_reg_entry(entry)
-        else:
+        elif _UTIL_KIND_KEYS.get(entry.get("kind")) == key:
             ok, msg = _undo_util_entry(entry)
+        else:
+            # Запись штатной утилиты лежит не под своим пунктом — это
+            # подделка: DISM/powercfg из чужого снимка не запускаем.
+            ok, msg = False, "bad entry"
         if ok:
             restored += 1
         else:
@@ -526,9 +726,16 @@ def _util_result(code, out) -> tuple:
 # ---------------------------------------------------------------------------
 
 def get_windows_info() -> dict:
-    """Возвращает сведения об ОС: {'build','display','edition','major','minor'}."""
+    """
+    Возвращает сведения об ОС:
+    {'major','minor','build','display','edition','version','ubr'}.
+
+    version — DisplayVersion из реестра ("25H2", "26H2", "26H1", ...),
+    ubr — номер сборки обновления (UBR), если он есть.
+    """
     info = {"major": 10, "minor": 0, "build": 0,
-            "display": "Windows 10", "edition": ""}
+            "display": "Windows 10", "edition": "",
+            "version": "", "ubr": 0}
     if winreg is None:
         info["display"] = "Не Windows"
         return info
@@ -542,6 +749,16 @@ def get_windows_info() -> dict:
             try:
                 info["edition"], _ = winreg.QueryValueEx(key, "EditionID")
             except OSError:
+                pass
+            try:
+                version, _ = winreg.QueryValueEx(key, "DisplayVersion")
+                info["version"] = str(version or "")
+            except OSError:
+                pass
+            try:
+                ubr, _ = winreg.QueryValueEx(key, "UBR")
+                info["ubr"] = int(ubr or 0)
+            except (OSError, ValueError, TypeError):
                 pass
         # build >= 22000 => Windows 11; иначе — Windows 10.
         info["display"] = "Windows 11" if info["build"] >= 22000 else "Windows 10"
@@ -558,6 +775,15 @@ def get_windows_info() -> dict:
 # Пути реестра (константы для читаемости).
 _HKLM_POL_DATA = r"SOFTWARE\Policies\Microsoft\Windows\DataCollection"
 _HKCU_CURRENT = r"Software\Microsoft\Windows\CurrentVersion"
+
+# Windows 11 25H2 / 26H2 (build >= 26200): официальные политики.
+_HKLM_WINDOWS_AI = r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI"
+_HKLM_PAINT_POL = r"Software\Microsoft\Windows\CurrentVersion\Policies\Paint"
+_HKLM_CLOUD_CONTENT = r"SOFTWARE\Policies\Microsoft\Windows\CloudContent"
+_HKLM_WINDOWS_SEARCH = r"SOFTWARE\Policies\Microsoft\Windows\Windows Search"
+_HKLM_EXPLORER_POL = r"SOFTWARE\Policies\Microsoft\Windows\Explorer"
+_HKLM_DSH = r"SOFTWARE\Policies\Microsoft\Dsh"
+_HKLM_DELIVERY_OPT = r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization"
 
 
 def _opt_telemetry():
@@ -670,12 +896,14 @@ def _opt_visualfx():
 OPT_GROUP_TITLES = {
     "basics": "Базовые настройки",
     "debloat": "Полный деблоат (голая Windows)",
+    "win11_2526": "Windows 11 25H2 / 26H2",
 }
 
 # То же на английском.
 OPT_GROUP_TITLES_EN = {
     "basics": "Basic settings",
     "debloat": "Full debloat (bare Windows)",
+    "win11_2526": "Windows 11 25H2 / 26H2",
 }
 
 
@@ -761,6 +989,120 @@ def _opt_wer():
                            r"SOFTWARE\Microsoft\Windows\Windows Error Reporting",
                            "Disabled", 1),
     ])
+
+
+def _opt_win11_ai_off():
+    """(admin) Windows 11 25H2+: отключить ИИ Windows (Recall, Click to Do, агент)."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_AI,
+                           "DisableAIDataAnalysis", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_AI,
+                           "AllowRecallEnablement", 0),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_AI,
+                           "DisableClickToDo", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_AI,
+                           "DisableSettingsAgent", 1),
+    ])
+
+
+def _opt_win11_paint_ai():
+    """(admin) Windows 11 25H2+: отключить ИИ-функции Paint."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_PAINT_POL,
+                           "DisableCocreator", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_PAINT_POL,
+                           "DisableGenerativeFill", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_PAINT_POL,
+                           "DisableImageCreator", 1),
+    ])
+
+
+def _opt_win11_consumer_ads():
+    """(admin) Windows 11 25H2+: отключить рекламу и рекомендации CloudContent."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_CLOUD_CONTENT,
+                           "DisableWindowsConsumerFeatures", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_CLOUD_CONTENT,
+                           "DisableConsumerAccountStateContent", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_CLOUD_CONTENT,
+                           "DisableSoftLanding", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_CLOUD_CONTENT,
+                           "DisableCloudOptimizedContent", 1),
+    ])
+
+
+def _opt_win11_search_clean():
+    """(admin) Windows 11 25H2+: поиск без веба, облака, геолокации и подсказок."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_SEARCH,
+                           "DisableWebSearch", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_SEARCH,
+                           "ConnectedSearchUseWeb", 0),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_SEARCH,
+                           "AllowCloudSearch", 0),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_SEARCH,
+                           "AllowSearchToUseLocation", 0),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_SEARCH,
+                           "EnableDynamicContentInWSB", 0),
+    ])
+
+
+def _opt_win11_start_widgets():
+    """(admin) Windows 11 25H2+: Пуск без рекомендаций, виджеты выключены."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_EXPLORER_POL,
+                           "HideRecommendedSection", 1),
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_DSH,
+                           "AllowNewsAndInterests", 0),
+    ])
+
+
+def _opt_win11_delivery_opt():
+    """(admin) Windows 11 25H2+: оптимизация доставки без P2P-раздачи."""
+    if not is_admin():
+        return False, admin_required_message()
+    return _write_many([
+        lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_DELIVERY_OPT,
+                           "DownloadMode", 0),
+    ])
+
+
+def _opt_win11_reserved_storage():
+    """(admin) Windows 11 25H2+: отключить зарезервированное хранилище (DISM)."""
+    if not is_admin():
+        return False, admin_required_message()
+    dism = system_tool("dism.exe")
+    code, out = _run([dism, "/English", "/Online",
+                      "/Get-ReservedStorageState"], timeout=120)
+    match = re.search(r"Reserved storage state\s*:\s*(Enabled|Disabled)",
+                      out or "", re.IGNORECASE)
+    if code != 0 or not match:
+        if _denied_in_text(out):
+            return False, admin_required_message()
+        text = (out or "").strip()[:200]
+        return False, text or i18n.t("opt.reserved_storage_unknown")
+    state = match.group(1).lower()
+    if state == "disabled":
+        # Уже выключено — DISM не вызываем, но снимок сохраняем, чтобы
+        # откат ничего не менял (prev=False).
+        _journal_add({"kind": "reserved_storage", "prev": False})
+        return True, ""
+    # Снимок ДО изменения: откат вернёт /State:Enabled.
+    _journal_add({"kind": "reserved_storage", "prev": True})
+    code, out = _run([dism, "/English", "/Online",
+                      "/Set-ReservedStorageState", "/State:Disabled"],
+                     timeout=600)
+    return _util_result(code, out)
 
 # Список оптимизаций для интерфейса:
 #   key, title/title_en, desc/desc_en, group, admin, apply (безопасная настройка).
@@ -909,6 +1251,152 @@ OPTIMIZATIONS = [
         "admin": True,
         "apply": _opt_wer,
     },
+    # ------------------------------------------------------------------
+    # Windows 11 25H2 (build 26200) / 26H2 (build 26300) — только
+    # официальные групповые политики / Policy CSP / DISM.
+    # ------------------------------------------------------------------
+    {
+        "key": "win11_ai_off",
+        "group": "win11_2526",
+        "title": "ИИ Windows: Recall, Click to Do, агент настроек",
+        "title_en": "Windows AI: Recall, Click to Do, Settings agent",
+        "desc": "Отключает снимки Recall (DisableAIDataAnalysis=1, "
+                "AllowRecallEnablement=0), Click to Do (DisableClickToDo=1) "
+                "и агентный поиск в Параметрах (DisableSettingsAgent=1) "
+                "официальными политиками WindowsAI. Windows 11 25H2/26H2 "
+                "(build 26200+), нужны права администратора; для полного "
+                "вступления в силу может потребоваться перезагрузка.",
+        "desc_en": "Turns off Recall snapshots (DisableAIDataAnalysis=1, "
+                   "AllowRecallEnablement=0), Click to Do (DisableClickToDo=1) "
+                   "and the Settings agent (DisableSettingsAgent=1) via "
+                   "official WindowsAI policies. Windows 11 25H2/26H2 "
+                   "(build 26200+), administrator rights required; a reboot "
+                   "may be needed for full effect.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_ai_off,
+    },
+    {
+        "key": "win11_paint_ai",
+        "group": "win11_2526",
+        "title": "ИИ в Paint: Cocreator, Generative Fill, Image Creator",
+        "title_en": "Paint AI: Cocreator, Generative Fill, Image Creator",
+        "desc": "Отключает ИИ-функции Paint (DisableCocreator=1, "
+                "DisableGenerativeFill=1, DisableImageCreator=1) официальными "
+                "политиками Paint (Policy CSP WindowsAI). Windows 11 "
+                "25H2/26H2 (build 26200+), нужны права администратора; "
+                "перезапустите Paint.",
+        "desc_en": "Turns off Paint AI features (DisableCocreator=1, "
+                   "DisableGenerativeFill=1, DisableImageCreator=1) via "
+                   "official Paint policies (Policy CSP WindowsAI). Windows 11 "
+                   "25H2/26H2 (build 26200+), administrator rights required; "
+                   "restart Paint.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_paint_ai,
+    },
+    {
+        "key": "win11_consumer_ads",
+        "group": "win11_2526",
+        "title": "Реклама и рекомендации Microsoft (Cloud Content)",
+        "title_en": "Microsoft ads and recommendations (Cloud Content)",
+        "desc": "Отключает потребительские рекомендации, советы и облачный "
+                "контент (DisableWindowsConsumerFeatures=1, "
+                "DisableConsumerAccountStateContent=1, DisableSoftLanding=1, "
+                "DisableCloudOptimizedContent=1) официальными политиками "
+                "CloudContent. Часть политик Microsoft относит к "
+                "Enterprise/Education, но в Pro они также применяются через "
+                "реестр. Windows 11 25H2/26H2 (build 26200+), нужны права "
+                "администратора.",
+        "desc_en": "Turns off consumer experiences, tips and cloud content "
+                   "(DisableWindowsConsumerFeatures=1, "
+                   "DisableConsumerAccountStateContent=1, DisableSoftLanding=1, "
+                   "DisableCloudOptimizedContent=1) via official CloudContent "
+                   "policies. Microsoft documents some of them for "
+                   "Enterprise/Education, but they also apply in Pro via the "
+                   "registry. Windows 11 25H2/26H2 (build 26200+), "
+                   "administrator rights required.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_consumer_ads,
+    },
+    {
+        "key": "win11_search_clean",
+        "group": "win11_2526",
+        "title": "Поиск без веба, облака, геолокации и подсказок",
+        "title_en": "Search without web, cloud, location and suggestions",
+        "desc": "Отключает веб-поиск и облачные подсказки в поиске Windows "
+                "(DisableWebSearch=1, ConnectedSearchUseWeb=0, "
+                "AllowCloudSearch=0, AllowSearchToUseLocation=0, "
+                "EnableDynamicContentInWSB=0) официальными политиками "
+                "Windows Search. Windows 11 25H2/26H2 (build 26200+), нужны "
+                "права администратора.",
+        "desc_en": "Turns off web search and cloud suggestions in Windows "
+                   "Search (DisableWebSearch=1, ConnectedSearchUseWeb=0, "
+                   "AllowCloudSearch=0, AllowSearchToUseLocation=0, "
+                   "EnableDynamicContentInWSB=0) via official Windows Search "
+                   "policies. Windows 11 25H2/26H2 (build 26200+), "
+                   "administrator rights required.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_search_clean,
+    },
+    {
+        "key": "win11_start_widgets",
+        "group": "win11_2526",
+        "title": "Пуск без рекомендаций и виджеты выключены",
+        "title_en": "Start without recommendations and widgets off",
+        "desc": "Скрывает блок «Рекомендуемые» (в 26H2 — «Недавние») в Пуске "
+                "(HideRecommendedSection=1) и отключает виджеты/ленту новостей "
+                "(AllowNewsAndInterests=0) официальными политиками Start и "
+                "NewsAndInterests. Windows 11 25H2/26H2 (build 26200+), нужны "
+                "права администратора; перезапустите Проводник.",
+        "desc_en": "Hides the Recommended section (renamed Recent in 26H2) in "
+                   "Start (HideRecommendedSection=1) and turns off widgets and "
+                   "the news feed (AllowNewsAndInterests=0) via official Start "
+                   "and NewsAndInterests policies. Windows 11 25H2/26H2 "
+                   "(build 26200+), administrator rights required; restart "
+                   "Explorer.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_start_widgets,
+    },
+    {
+        "key": "win11_delivery_opt",
+        "group": "win11_2526",
+        "title": "Оптимизация доставки без P2P-раздачи",
+        "title_en": "Delivery Optimization without P2P sharing",
+        "desc": "Отключает P2P-раздачу обновлений, оставляя только HTTP "
+                "(DownloadMode=0) официальной политикой "
+                "DeliveryOptimization/DODownloadMode. Windows 11 25H2/26H2 "
+                "(build 26200+), нужны права администратора.",
+        "desc_en": "Disables P2P update sharing and uses HTTP only "
+                   "(DownloadMode=0) via the official "
+                   "DeliveryOptimization/DODownloadMode policy. Windows 11 "
+                   "25H2/26H2 (build 26200+), administrator rights required.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_delivery_opt,
+    },
+    {
+        "key": "win11_reserved_storage",
+        "group": "win11_2526",
+        "title": "Отключить зарезервированное хранилище (DISM, ~7 ГБ)",
+        "title_en": "Disable reserved storage (DISM, ~7 GB)",
+        "desc": "Освобождает зарезервированное хранилище (~7 ГБ) штатной "
+                "командой DISM Set-ReservedStorageState /State:Disabled (не "
+                "реестр). Windows 11 25H2/26H2 (build 26200+), нужны права "
+                "администратора; откат включает состояние обратно. Может "
+                "потребоваться перезагрузка.",
+        "desc_en": "Frees reserved storage (~7 GB) with the official DISM "
+                   "Set-ReservedStorageState /State:Disabled command (not the "
+                   "registry). Windows 11 25H2/26H2 (build 26200+), "
+                   "administrator rights required; undo re-enables it. A "
+                   "reboot may be needed.",
+        "admin": True,
+        "min_build": 26200,
+        "apply": _opt_win11_reserved_storage,
+    },
 ]
 
 # Безопасные по умолчанию (включаются при запуске «Отметить безопасные»).
@@ -937,10 +1425,12 @@ def create_system_restore_point(desc: str = "Swept optimization") -> tuple:
     ps = system_tool("powershell.exe", "WindowsPowerShell", "v1.0")
     # The description is interpolated into a double-quoted PowerShell string,
     # so neutralise double quotes, backticks (escape char) and $ (variable
-    # expansion) to keep the command intact and injection-free.
+    # expansion) to keep the command intact and injection-free. Braces are NOT
+    # special inside a PowerShell double-quoted string, and str.format()/%-style
+    # would itself choke on stray "{" or "}", so we concatenate instead.
     safe_desc = re.sub(r'["`$]', "'", str(desc))
-    script = ('Checkpoint-Computer -Description "{desc}" '
-              '-RestorePointType "MODIFY_SETTINGS"').format(desc=safe_desc)
+    script = ('Checkpoint-Computer -Description "' + safe_desc +
+              '" -RestorePointType "MODIFY_SETTINGS"')
     code, out = _run([ps, "-NoProfile", "-NonInteractive", "-Command", script],
                      timeout=120)
     if code == 0:
@@ -1001,11 +1491,13 @@ def apply_optimizations(keys, on_log=None, on_status=None,
     return _run_items([item for item in items if item],
                       on_log=on_log, on_status=on_status,
                       stop_event=stop_event, on_progress=on_progress,
-                      on_item_start=on_item_start, on_item_done=on_item_done)
+                      on_item_start=on_item_start, on_item_done=on_item_done,
+                      os_info=info)
 
 
 def _run_items(items, on_log=None, on_status=None, stop_event=None,
-               on_progress=None, on_item_start=None, on_item_done=None) -> dict:
+               on_progress=None, on_item_start=None, on_item_done=None,
+               os_info=None) -> dict:
     """
     Общий движок применения настроек.
 
@@ -1023,6 +1515,9 @@ def _run_items(items, on_log=None, on_status=None, stop_event=None,
         if on_log:
             on_log(i18n.t("opt.not_windows"))
         return stats
+    if os_info is None:
+        os_info = get_windows_info()
+    build = int(os_info.get("build") or 0)
 
     total = len(items)
     for index, item in enumerate(items, start=1):
@@ -1043,6 +1538,27 @@ def _run_items(items, on_log=None, on_status=None, stop_event=None,
             on_log(i18n.t("log.opt_item",
                           i18n.fld(item, "title"),
                           i18n.t("opt.admin_suffix") if item["admin"] else ""))
+        # Гейт по сборке Windows: пункт не запускается (и не пишет в журнал),
+        # если текущая сборка ниже min_build или выше max_build. build=0
+        # (не Windows / версия не определилась) тоже считается неподходящим.
+        min_build = item.get("min_build")
+        max_build = item.get("max_build")
+        too_old = min_build is not None and build < int(min_build)
+        too_new = max_build is not None and build > int(max_build)
+        if too_old or too_new:
+            if too_old:
+                reason = i18n.t("opt.need_build", min_build)
+            else:
+                reason = i18n.t("opt.need_build_max", max_build)
+            kind = "unsupported"
+            stats["unsupported"].append(key)
+            if on_log:
+                on_log(i18n.t("log.opt_unsupported"))
+                on_log("  " + reason)
+            stats["details"].append((key, kind, reason))
+            if on_item_done:
+                on_item_done(key, kind, reason)
+            continue
         action = item["apply"]
         # Снимок прежних значений собирается вокруг самого действия: всё, что
         # пункт успел записать, попадёт в журнал — включая частичный результат
@@ -1130,14 +1646,21 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     info = get_windows_info()
-    print("ОС: {} (build {}) | редакция: {}".format(
-        info["display"], info["build"], info["edition"] or "—"))
+    version_suffix = " {}".format(info["version"]) if info.get("version") else ""
+    print("ОС: {}{} (build {}) | редакция: {}".format(
+        info["display"], version_suffix, info["build"],
+        info["edition"] or "—"))
 
     if args.list:
         for item in OPTIMIZATIONS:
-            print("  {:<16} [{}]  {}".format(
+            mark = ""
+            if item.get("min_build") is not None:
+                mark = "  (build >= {})".format(item["min_build"])
+            if item.get("max_build") is not None:
+                mark += "  (build <= {})".format(item["max_build"])
+            print("  {:<16} [{}]  {}{}".format(
                 item["key"], "админ" if item["admin"] else "польз.",
-                item["title"]))
+                item["title"], mark))
         return 0
 
     if args.journal:

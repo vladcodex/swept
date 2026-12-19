@@ -18,8 +18,28 @@ git clone https://github.com/vladcodex/swept.git
 cd swept
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+:: or, for a hash-pinned reproducible install:
+.venv\Scripts\pip install -r requirements.lock --require-hashes --only-binary :all:
 .venv\Scripts\python cleaner_gui.py
 ```
+
+## Run the checks
+
+```bat
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m ruff check .
+.venv\Scripts\python -m bandit -r . -x ./.build,./.git,./_archive,./dist,./__pycache__,./tests -ll
+.venv\Scripts\python -m pip_audit -r requirements.txt
+```
+
+The same four commands run in CI on every push (`.github/workflows/tests.yml`). `ruff` carries the
+`S` (flake8-bandit) rules, so an accidental `shell=True`, `eval`, `pickle`, predictable temp file or
+unchecked URL scheme fails the build before it reaches a release.
+
+The tests never touch the real machine: `tests/conftest.py` replaces `USERPROFILE`,
+`LOCALAPPDATA`, `APPDATA`, `TEMP`, `TMP` and `ProgramData` with a temporary directory, resets the
+path caches and blocks every write, delete, rename and network connection outside `tmp_path`.
 
 ## Build the app
 
@@ -75,6 +95,15 @@ The two `copy` lines are not optional. The installer puts `LICENSE` and `README.
 program, and the MIT licence requires the notice to travel with every copy — the archive is a
 copy. Release 1.5.1 shipped without them, which is the kind of detail someone auditing a
 self-signed binary will notice first.
+
+**The portable build runs elevated from a folder the user controls.** The exe carries a
+`requireAdministrator` manifest, and PyInstaller loads `_internal\*.pyd` and the DLLs from the
+folder it sits in. Unpacking the archive into `Downloads` — or any other folder a normal user can
+write to — lets any process running as that user swap one of those files before the next launch
+and inherit the elevation. PyInstaller warns about exactly this ("ensure that file permissions
+prevent shared libraries or executables from being tampered with"). Until the UI is split from an
+elevated worker, ship the portable build with `--no-admin`, or tell users to unpack it into a
+folder only administrators can write to.
 
 ## Sign the binaries
 
@@ -207,9 +236,10 @@ number is validated as an integer before it is put anywhere near a command line.
 ## Tests
 
 The suite covers the parts that must not break: the whitelist, the blacklist, the reparse-point
-escape, the settings store and the update check. It does not need the GUI library and does not touch
-the real system — every test runs against a temporary fake `%LOCALAPPDATA%`, `%SystemRoot%` and
-`Program Files`.
+escape, the `winapp2.ini` and `RegKey` parsers, the tweak journal, the CLI contract, single-instance
+mutex, restore-point parsing, the settings store, the update check and the regressions from the
+2026-12-19 security audit. It does not need the GUI library and does not touch the real system —
+every test runs against a temporary fake `%LOCALAPPDATA%`, `%SystemRoot%` and `Program Files`.
 
 ```bat
 pip install -r requirements-dev.txt
@@ -218,33 +248,47 @@ python -m pytest -k delete :: only the delete path
 python -m ruff check .    :: lint
 ```
 
-Both commands are what CI runs on every push (`.github/workflows/tests.yml`), so a local run that
-passes means the same thing it means on GitHub.
+These commands plus `bandit -ll` and `pip-audit -r requirements.txt` are what CI runs on every push
+(`.github/workflows/tests.yml`), so a local run that passes means the same thing it means on GitHub.
 
 Two notes when adding tests:
 
-- Use the `fake_env` fixture from `tests/conftest.py` instead of the real environment, and call
-  `cleaner_core.reset_protection_cache()` if you change `USERPROFILE` / `SystemRoot` yourself —
+- The `isolate_env` fixture from `tests/conftest.py` is applied to every test automatically; if you
+  change `USERPROFILE` / `SystemRoot` yourself, call `cleaner_core.reset_protection_cache()` —
   otherwise the cached protection lists still describe the old paths.
-- Never point a test at a real folder. Everything a test creates belongs in `tmp_path`.
+- Never point a test at a real folder. Everything a test creates belongs in `tmp_path`, and the
+  `sandbox_guard` fixture will fail the test before anything outside it is changed.
 
 ## Project layout
 
 | File | Purpose |
 |---|---|
 | `cleaner_gui.py` | CustomTkinter interface, worker threads, message queue |
-| `cleaner_core.py` | Categories, scanning, safe deletion, Recycle Bin |
+| `cleaner_core.py` | Categories, scanning, handle-based safe deletion, Recycle Bin, scheduling values |
+| `cleaner_apps.py` | `winapp2.ini` parsing and filters, rule library lookup, download and import |
+| `cleaner_registry.py` | `RegKey` rule parsing, branch policy and bounded registry deletion |
+| `cleaner_backup.py` | `.reg` and JSONL snapshots written before any registry deletion |
+| `cleaner_safeio.py` | Private directories (owner + DACL), atomic writers, reparse-safe append |
+| `cleaner_log.py` | Single formatter for Operations log lines and repeated-denial collapsing |
+| `cleaner_report.py` | CSV/JSON export of scan results |
+| `cleaner_diagnose.py` | "Why is it slow" audit; stock tools resolved by absolute path only |
 | `cleaner_installer.py` | Hardened direct installer: pinned HTTPS sources, signature or hash check, isolated staging folder, silent launch |
-| `cleaner_optimize.py` | Registry and `powercfg` tweaks, Windows version detection, registry snapshot journal and per-item undo |
+| `cleaner_optimize.py` | Registry, `powercfg` and DISM tweaks (including Windows 11 25H2/26H2 policies), Windows version detection, journal and per-item undo |
 | `cleaner_restore.py` | Windows restore points: list, create, restore (wraps the built-in cmdlets only) |
 | `cleaner_tray.py` | Tray icon and menu via `ctypes`/`Shell_NotifyIcon` — no extra dependency |
+| `cleaner_update.py` | GitHub release check and URL allowlist |
+| `cleaner_version.py` | Single source of the version number |
 | `cleaner_i18n.py` | Interface strings (RU/EN), language switching, unit formatting |
 | `cleaner_settings.py` | Settings storage: `HKEY_CURRENT_USER\Software\Swept`, JSON fallback |
+| `assets/rules/winapp2_safe_all.ini` | Bundled filtered copy of the community rules database (CC BY-SA 4.0, see `NOTICE`) |
+| `winapp2.ini` | Project's own 4-section safe rules file (MIT) used as an example and portable rule set |
 | `build.py` | PyInstaller wrapper with icon, version resource and manifest |
 | `installer/setup.iss` | Optional Inno Setup script — a classic Windows installer |
-| `tests/` | pytest suite for the safety model, settings and update check |
+| `tests/` | pytest suite (isolated: `conftest.py` sandbox, no real registry/disk/network) |
 | `ruff.toml`, `pytest.ini` | Lint and test configuration |
+| `requirements.txt`, `requirements.lock` | Runtime dependencies and the hash-pinned lock |
 | `requirements-dev.txt` | Test and lint dependencies (not shipped in the build) |
+| `docs/` | Audit and review reports, task log, screenshots |
 
 ## How the interface language is stored
 

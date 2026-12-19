@@ -23,6 +23,7 @@ cleaner_diagnose.py — разбор «почему компьютер торм�
     collect_metrics()  -> dict   измерения (медленная часть, ~1 с)
     analyze(metrics)   -> dict   чистая логика: score / verdict / causes
     diagnose()         -> dict   collect_metrics + analyze
+    measure_junk()     -> dict   сколько мусора можно освободить (только чтение)
     fix_keys(report)   -> list   какие галочки оптимизации отметить
 
 analyze() не трогает систему — её можно проверять на синтетических данных.
@@ -32,12 +33,19 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import subprocess
+import time
 
 try:
     import winreg
 except ImportError:  # не Windows — модуль просто не найдёт причин
     winreg = None
+
+# Пути к штатным утилитам берутся из одного места (core.system_tool):
+# он всегда отдаёт файл внутри System32 и никогда не откатывается к
+# короткому имени из PATH.
+import cleaner_core as core
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -58,6 +66,7 @@ WEIGHTS = {
     "background": 3,
     "power": 3,
     "visualfx": 2,
+    "junk": 6,
 }
 
 # Уровень важности — для сортировки и цвета в интерфейсе.
@@ -72,6 +81,7 @@ SEVERITY = {
     "background": "low",
     "power": "low",
     "visualfx": "low",
+    "junk": "medium",
 }
 
 # Границы «нормально / плохо».
@@ -82,6 +92,17 @@ DISK_MEDIUM_PCT = 10.0
 DISK_HIGH_PCT = 5.0
 RAM_MIN_BYTES = 8 * 1024 ** 3    # 8 ГБ — минимум для Windows 11
 RAM_FULL_PCT = 88.0       # занято ОЗУ, %
+
+# Мусор в стандартных местах: сколько его накопилось. Порог «заметно» —
+# 1 ГБ, «пора чистить» — 5 ГБ: меньше гигабайта на современных дисках
+# погоды не делает, и превращать это в причину «тормозит» было бы натяжкой.
+JUNK_MEDIUM_BYTES = 1 * 1024 ** 3
+JUNK_HIGH_BYTES = 5 * 1024 ** 3
+# Предохранители измерения: разбор не должен подвешивать окно на машине с
+# гигантским кэшем обновлений. Время и число записей ограничены, недосчёт
+# честно помечается флагом junk_partial.
+JUNK_DEADLINE = 2.5
+JUNK_MAX_ENTRIES = 150000
 
 # Порог вердикта: сверху вниз.
 VERDICTS = ((88, "excellent"), (70, "good"), (50, "fair"), (0, "bad"))
@@ -127,11 +148,16 @@ def _run(cmd, timeout=15):
 
 
 def _powershell():
-    """Путь к powershell.exe (в системной папке, не из PATH)."""
-    system_root = os.environ.get("SystemRoot", r"C:\Windows")
-    path = os.path.join(system_root, "System32", "WindowsPowerShell",
-                        "v1.0", "powershell.exe")
-    return path if os.path.isfile(path) else "powershell.exe"
+    """Полный путь к powershell.exe — только из System32, никогда из PATH.
+
+    Откат к короткому имени здесь недопустим: для имени без пути CreateProcess
+    ищет в каталоге exe, текущем каталоге, System32 и PATH, а вызывающий
+    процесс работает с правами администратора. Подложенный в один из этих
+    каталогов файл унаследовал бы повышение прав. Если утилиты в System32 нет
+    (урезанный образ, Server Core, политика), пусть вызов упадёт с понятной
+    ошибкой — ровно так же поступает core.system_tool().
+    """
+    return core.system_tool("powershell.exe", "WindowsPowerShell", "v1.0")
 
 
 def _reg_value(hive, path, name, default=None):
@@ -241,6 +267,125 @@ def _disk_metrics() -> dict:
         return {"disk_drive": drive[:2], "disk_total": 0, "disk_free": 0}
 
 
+def _junk_roots() -> list:
+    """Стандартные места мусора: [(метка, путь), ...].
+
+    Только то, что система и приложения создают заново: временные файлы,
+    кэш обновлений, Prefetch, дампы сбоев. Ни одного пользовательского
+    документа и ни одной папки с настройками — измерение ничего не удаляет,
+    но список мест всё равно не должен выглядеть как «можно удалить всё».
+    Пути строятся из переменных среды, без жёсткого «C:\\Users\\...».
+    """
+    windir = os.environ.get("SystemRoot") or r"C:\Windows"
+    local = os.environ.get("LOCALAPPDATA") or ""
+    temp = os.environ.get("TEMP") or ""
+    roots = []
+    if temp:
+        roots.append(("temp", temp))
+    roots.append(("temp", os.path.join(windir, "Temp")))
+    roots.append(("update",
+                  os.path.join(windir, "SoftwareDistribution", "Download")))
+    roots.append(("prefetch", os.path.join(windir, "Prefetch")))
+    if local:
+        roots.append(("dumps", os.path.join(local, "CrashDumps")))
+    return roots
+
+
+def _measure_tree(path: str, deadline: float, budget: int,
+                  stop_event=None) -> tuple:
+    """Размер и число файлов в дереве. Возвращает (size, files, done, budget).
+
+    Только чтение, без единого удаления. Ссылки не обходятся (за ними может
+    быть что угодно, а размер чужого тома к мусору не относится), недоступные
+    каталоги пропускаются. `done=False` означает, что лимит времени или
+    записей исчерпан и число неполное.
+    """
+    size = files = 0
+    stack = [path]
+    while stack:
+        if stop_event is not None and stop_event.is_set():
+            return size, files, False, budget
+        if time.monotonic() > deadline or budget <= 0:
+            return size, files, False, budget
+        current = stack.pop()
+        try:
+            entries = list(os.scandir(current))
+        except OSError:
+            continue
+        for entry in entries:
+            budget -= 1
+            if budget <= 0:
+                return size, files, False, budget
+            try:
+                info = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if getattr(info, "st_file_attributes", 0) \
+                    & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+                continue
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if is_dir:
+                stack.append(entry.path)
+            else:
+                size += info.st_size
+                files += 1
+    return size, files, True, budget
+
+
+def measure_junk(roots=None, deadline: float = JUNK_DEADLINE,
+                 max_entries: int = JUNK_MAX_ENTRIES, stop_event=None) -> dict:
+    """Сколько мусора накопилось в стандартных местах. Ничего не удаляет.
+
+    `roots` — список пар (метка, путь); по умолчанию стандартные места
+    Windows плюс Корзина. Явный список нужен тестам: тогда ни один реальный
+    каталог машины не читается.
+
+    Возвращает {"junk_size", "junk_count", "junk_places", "junk_partial"}.
+    Обход ограничен по времени и числу записей: на гигантском кэше число
+    будет неполным, и это видно по junk_partial — молча занижать нельзя.
+    """
+    use_default = roots is None
+    roots = _junk_roots() if use_default else list(roots)
+    started = time.monotonic()
+    deadline_at = started + max(deadline, 0.0)
+    budget = max(int(max_entries), 0)
+    total = count = 0
+    places = []
+    partial = False
+    for label, path in roots:
+        if stop_event is not None and stop_event.is_set():
+            partial = True
+            break
+        size, files, done, budget = _measure_tree(
+            path, deadline_at, budget, stop_event)
+        if files:
+            places.append((label, size, files))
+        total += size
+        count += files
+        if not done:
+            partial = True
+            if budget <= 0 or time.monotonic() > deadline_at:
+                break
+    # Корзина считается отдельно: её содержимое лежит не в дереве каталогов,
+    # а в служебных папках $Recycle.Bin, которые обходить бессмысленно.
+    # Импорт локальный — модуль должен импортироваться и без ядра.
+    if use_default and (stop_event is None or not stop_event.is_set()):
+        try:
+            from cleaner_core import query_recycle_bin
+            rsize, rcount = query_recycle_bin()
+        except Exception:  # noqa: BLE001 - без Корзины разбор всё равно годен
+            rsize = rcount = 0
+        if rsize:
+            places.append(("recycle", int(rsize), int(rcount)))
+            total += int(rsize)
+            count += int(rcount)
+    return {"junk_size": int(total), "junk_count": int(count),
+            "junk_places": places, "junk_partial": partial}
+
+
 def _ram_metrics() -> dict:
     """Физическая память: всего и свободно (GlobalMemoryStatusEx, без админа)."""
     try:
@@ -272,7 +417,10 @@ def _ram_metrics() -> dict:
 
 def _active_power_plan() -> str | None:
     """Активная схема электропитания: high / balanced / saver / other."""
-    code, out = _run(["powercfg", "/getactivescheme"], timeout=10)
+    # Полный путь из System32, как и для powershell: короткое имя искалось
+    # бы в каталоге exe/CWD/PATH, а процесс работает с правами администратора.
+    code, out = _run([core.system_tool("powercfg.exe"), "/getactivescheme"],
+                     timeout=10)
     if code != 0:
         return None
     text = (out or "").lower()
@@ -337,11 +485,15 @@ def _disk_type() -> str | None:
     return _DISK_TYPE
 
 
-def collect_metrics(with_disk_type: bool = True) -> dict:
+def collect_metrics(with_disk_type: bool = True, with_junk: bool = False,
+                    junk_roots=None) -> dict:
     """Собирает все измерения. Ничего не меняет и не требует админа.
 
     ``with_disk_type=False`` пропускает запрос к PowerShell — разбор
     становится мгновенным (нужно тестам и быстрой перерисовке).
+    ``with_junk=True`` дополнительно считает объём мусора (чтение каталогов,
+    до JUNK_DEADLINE секунд); по умолчанию выключено, чтобы тесты и быстрый
+    разбор не ходили по диску.
     """
     metrics = {
         "startup_enabled": 0,
@@ -357,11 +509,18 @@ def collect_metrics(with_disk_type: bool = True) -> dict:
         "gamedvr": None,
         "background": None,
         "visualfx": None,
+        "junk_size": 0,
+        "junk_count": 0,
+        "junk_places": [],
+        "junk_partial": False,
     }
-    for part in (_startup_metrics(), _disk_metrics(), _ram_metrics(),
-                 _setting_metrics()):
+    # ВАЖНО: вызываем по одному ВНУТРИ try. Раньше четыре вызова стояли в
+    # литерале кортежа и все выполнялись до начала цикла — исключение в
+    # любом из них вылетало наружу и весь разбор падал, несмотря на except.
+    for getter in (_startup_metrics, _disk_metrics, _ram_metrics,
+                   _setting_metrics):
         try:
-            metrics.update(part)
+            metrics.update(getter())
         except Exception:  # noqa: BLE001 - одно измерение не должно ломать разбор
             continue
     try:
@@ -371,6 +530,13 @@ def collect_metrics(with_disk_type: bool = True) -> dict:
     if with_disk_type:
         try:
             metrics["disk_type"] = _disk_type()
+        except Exception:  # noqa: BLE001
+            pass
+    if with_junk:
+        # Сбой измерения мусора не должен стоить всего разбора: остальные
+        # метрики уже собраны и остаются валидными.
+        try:
+            metrics.update(measure_junk(roots=junk_roots))
         except Exception:  # noqa: BLE001
             pass
     return metrics
@@ -413,6 +579,20 @@ def analyze(metrics: dict) -> dict:
 
     if metrics.get("disk_type") == "hdd":
         causes.append(_cause("disk_hdd"))
+
+    # Мусор: сколько можно освободить прямо сейчас. Это не «ещё один штраф за
+    # тот же забитый диск», а ответ на вопрос «а что именно занимает место»:
+    # причина исчезает после обычной очистки, и балл растёт на глазах.
+    junk = int(metrics.get("junk_size") or 0)
+    if junk > 0:
+        junk_value = {"size": junk,
+                      "count": int(metrics.get("junk_count") or 0)}
+        if junk >= JUNK_HIGH_BYTES:
+            causes.append(_cause("junk", severity="high", weight=10,
+                                 **junk_value))
+        elif junk >= JUNK_MEDIUM_BYTES:
+            causes.append(_cause("junk", severity="medium", weight=6,
+                                 **junk_value))
 
     ram_total = int(metrics.get("ram_total") or 0)
     ram_free = int(metrics.get("ram_free") or 0)
@@ -471,9 +651,12 @@ def fix_keys(report: dict) -> list:
     return list((report or {}).get("fixes") or [])
 
 
-def diagnose(with_disk_type: bool = True) -> dict:
+def diagnose(with_disk_type: bool = True, with_junk: bool = False,
+             junk_roots=None) -> dict:
     """Полный разбор: измерения + логика."""
-    return analyze(collect_metrics(with_disk_type=with_disk_type))
+    return analyze(collect_metrics(with_disk_type=with_disk_type,
+                                   with_junk=with_junk,
+                                   junk_roots=junk_roots))
 
 
 def main(argv=None):

@@ -18,10 +18,12 @@ Free and open source, with a dark interface available in **two languages — Eng
 - 📦 **Install** — game launchers, browsers, chat apps, office, media, archivers and utilities
   (24 programs), fetched straight from the vendor's own HTTPS CDN, verified by signature or pinned
   hash, installed silently from an isolated folder.
-- ⚡ **Optimize** — 12 safe Windows tweaks (telemetry, power plan, background apps, Game DVR,
-  widgets…) applied after a system restore point where System Protection is enabled — if it is not,
-  the log says why before anything is changed — plus a "why is it slow" audit that names the causes
-  with real numbers and measures the effect of every change.
+- ⚡ **Optimize** — 19 safe Windows tweaks (telemetry, power plan, background apps, Game DVR,
+  widgets, debloat, and official Windows 11 25H2/26H2 policies: AI off, Paint AI, ads, web-free
+  search, Start widgets, Delivery Optimization, reserved storage) applied after a system restore
+  point where System Protection is enabled — if it is not, the log says why before anything is
+  changed — plus a "why is it slow" audit that names the causes with real numbers and measures the
+  effect of every change.
 - ↩ **Roll back** — every value Swept changes is journalled with its previous state *before* the
   write, so a tweak can be undone on its own instead of rolling the whole machine back; the same
   window lists Windows restore points and can restore to one.
@@ -65,9 +67,9 @@ portable program with five tabs:
 
 | Tab | What it is for |
 |---|---|
-| **🧹 Cleanup** | Frees disk space: temp files, browser caches, Windows Update cache, Recycle Bin, logs, dumps and game-launcher junk across 22 categories, including thumbnails, Prefetch, Delivery Optimization, GPU shader cache, Office, Discord and Spotify. Always analyzes before deleting. Also checks and cleans the WinSxS component store with the official DISM commands. |
+| **🧹 Cleanup** | Frees disk space. The category list is built from `winapp2.ini`, so it follows the rule file the community maintains: about a hundred categories on a typical PC — Windows logs and event logs, update leftovers, browser caches, launcher junk — checked by default except the ones that touch passwords, autofill, bookmarks or history. Always analyzes before deleting. Also checks and cleans the WinSxS component store with the official DISM commands. |
 | **📦 Install** | A curated catalog of 24 popular programs plus 12 Visual C++ Redistributable packages, fetched from the vendors' own CDNs and verified by signature or pinned hash before anything runs. |
-| **⚡ Optimize** | 12 safe Windows tweaks (telemetry, power plan, background apps, Game DVR, debloat) applied after a restore point where System Protection is on, plus a "why is it slow" audit that names the causes with real numbers and measures the effect. Every change is journalled before it is made, so any item can be undone on its own (`↩`), and the same rollback window lists the Windows restore points. |
+| **⚡ Optimize** | 19 safe Windows tweaks (telemetry, power plan, background apps, Game DVR, debloat, plus Windows 11 25H2/26H2 policies: AI off, Paint AI, ads, web-free search, Start widgets, Delivery Optimization, reserved storage) applied after a restore point where System Protection is on, plus a "why is it slow" audit that names the causes with real numbers and measures the effect. Every change is journalled before it is made, so any item can be undone on its own (`↩`), and the same rollback window lists the Windows restore points. |
 | **⏰ Schedule** | Quiet automatic cleanup: daily or weekly, dry run first, restore point before deletion where System Protection is on, optionally driven by a Windows Task Scheduler task that runs Swept headless in the background. |
 | **📋 Log** | The full history of every deleted file and changed setting, with reasons for everything that was skipped. |
 
@@ -155,6 +157,93 @@ packages and the date of the last cleanup. The **Clean** button stays disabled w
 `/ResetBase` is deliberately not used, so the latest installed update remains uninstallable.
 A check takes about a minute; a cleanup takes 5–20 minutes and cannot be interrupted.
 
+### 🧩 Applications
+
+Every program keeps its own junk: a messenger caches images, an editor writes logs, a package
+manager stores downloads. The Applications tab lists the programs found on this machine and cleans
+only their caches, logs and temporary data — never settings, profiles or documents.
+
+| Built-in rules | What is cleaned |
+|---|---|
+| Visual Studio Code, Slack, WhatsApp, Signal, Microsoft Teams, Zoom | `Cache`, `Code Cache`, `GPUCache`, `logs` |
+| Telegram Desktop | media cache and crash dumps |
+| OBS Studio, VLC, qBittorrent, Docker Desktop, Postman | logs, crash dumps, artwork cache |
+| Thunderbird, JetBrains IDEs | profile `cache2`, IDE `caches` and `log` |
+| npm, pip | package caches and npm debug logs |
+
+- Only programs that are actually installed are shown and checked; **Show undetected** reveals the
+  rest. Nothing is scanned until you press Analyze.
+- The list has a search box, so a machine with hundreds of rules is still usable.
+- Analyze/Clean in the bottom bar work with whatever is checked on this tab; the Cleanup tab keeps
+  its own selection.
+
+**The Cleanup list is the rule file.** The tab shows two columns side by side, **System** on the
+left and **Applications** on the right, each with its own scroll, so neither list is pushed below
+the fold. Both are filled from `winapp2.ini`: Windows sections (`Windows Logs`, `Windows Error
+Reporting`, `Windows Notifications`, …) land under System, program rules under Applications.
+The controls (scan-only switch, freed space, progress, the largest categories) sit in a strip
+under the two columns.
+Nothing is parsed while the window opens — the blocks read the file in the background right after
+the first frame, so a two-megabyte rule file never delays startup; until it is read the heading
+carries no count. Only rules that produced a safe job are listed: categories whose paths all point
+into protected locations are shown greyed out as “protected paths only”, and rules for programs
+that are not installed stay behind **Show undetected**. **Safe only** is the initial preset: the
+built-in Swept categories, community cache/log/temp rules and registry rules that only clear MRU,
+recent-file lists, telemetry or caches — with a mandatory `.reg` backup. No browser data, no
+personal folders, no application settings, nothing under `System32` or `WinSxS`. Everything else
+stays visible but unchecked; **Select detected** and **Select all** are separate explicit choices. Entries that touch credentials, autofill, bookmarks, cookies or history
+never start checked even if explicitly enabled in the file. A checkbox is shared with the
+Applications tab: one selection, two views.
+
+A section with nothing to show does not render an empty block: it collapses to a single line that
+says why — no rule file found, no Windows sections in it, or nothing suitable on this PC — and the
+block with its heading appears only once there is at least one row. When rules exist but none of
+them is installed here, the **Show undetected** switch stays available, because that is the only
+way to reveal them.
+
+The built-in 22 categories still exist in the engine and remain what the **Schedule** tab and the
+headless `--silent-clean` run use.
+
+**winapp2.ini support.** The de-facto standard file of community cleanup rules is picked up
+automatically — put `winapp2.ini` next to the executable, in `%LOCALAPPDATA%\Swept\`,
+`%APPDATA%\Swept\`, `%ProgramData%\Swept\`, or in `%ProgramFiles%\CCleaner\` where CCleaner users
+already keep it. The button **Choose winapp2.ini…** points Swept at any file and remembers the path.
+
+A **filtered copy** of the community database ships inside the program as
+`assets/rules/winapp2_safe_all.ini` (sections with `Warning=` and credential or autofill paths are
+removed), so the Cleanup tab works out of the box. It is a separate data work under
+**CC BY-SA 4.0** (attribution + share-alike, see `NOTICE`), not part of the MIT-licensed code. The
+full database is maintained by the community at
+[github.com/MoscaDotTo/Winapp2](https://github.com/MoscaDotTo/Winapp2). A user copy (`winapp2.ini`
+next to the executable or in `%LOCALAPPDATA%\Swept\`) takes priority over the bundled file; when it
+is older than the bundled one, the bundled one wins. **Settings → Rule library** has an **Update
+library** button that downloads the current `Winapp2.ini` from the community repository, verifies
+that it really is a rule file, and asks whether to restart so the new rules are applied in full; the
+**↺ Built-in** button returns to the bundled copy.
+
+| Supported | Not supported |
+|---|---|
+| `FileKey` with `RECURSE`, `REMOVESELF`, several masks via `;`, masks inside the path (`…\Profiles\*\cache2`) | `ExecCmd`, `LangRef` — not needed for cleanup |
+| `ExcludeKey` (`FILE`, `PATH`, mask inside a folder) | Registry roots other than `HKCU` / `HKLM` / `HKU\SID`, system branches and short paths — rejected before use |
+| `DetectFile` / `Detect` / `DetectOS` and a whitelisted `SpecialDetect` for "is this installed"; `Default=True` enables an entry initially, absence of `Default=` means unchecked | `Warning=` sections are filtered out |
+| A trailing `*` in a section name is only a visual Winapp2 marker ("no programmatic effect") — it no longer hides or rejects a rule | |
+| `RegKey`: a bare key rule removes only that key; `|RECURSE` clears subkeys with depth-capped, individually re-checked recursion; `|REMOVESELF` also removes the key itself; `|ValueName` deletes one value | |
+
+Rules from a third-party file are untrusted input, so each one passes the same checks as the
+built-in categories before it is even offered: a rule pointing at a drive root, `Windows`,
+`Program Files`, `ProgramData` or a personal folder is dropped and counted in
+"Unsafe rules skipped". The counter is shown in the tab — silently ignoring a rule would be worse
+than saying so.
+
+**Registry rules** are handled separately, because deleting from the registry cannot be undone by
+an undelete: only `HKCU` and `HKLM` are accepted (the latter requires administrator rights),
+system and startup branches are denied together with their subkeys, wildcards and paths that are
+too short are refused, and subkey/value enumeration is bounded. Before any deletion the old
+value or key content is written to a `registry-backup-YYYYMMDD-HHMMSS.jsonl` file next to the
+program in portable mode, otherwise in `%LOCALAPPDATA%\Swept\` — the path is printed in the
+Operations log. **Scan only** prepares that same backup file but never writes to the registry.
+Rules denied at runtime are counted as skipped rather than silently dropped.
+
 ### 📦 Install
 
 No `winget`, no package manager, no bundled downloader — the Install tab fetches each installer
@@ -196,10 +285,11 @@ Plus the **Visual C++ Redistributable** packages 2005–2022 (x64 and x86), inst
 
 ### ⚡ Optimize
 
-Twelve safe tweaks in two groups:
+Nineteen safe tweaks in three groups:
 
 - **Basic settings** — telemetry, advertising ID and suggestions, high-performance power plan, hibernation, background apps, Game DVR, startup delay, visual effects.
 - **Full debloat** — built-in promo/game apps (Weather, News, Maps, Skype, Solitaire, Candy Crush…), taskbar widgets and Copilot, web search suggestions, Windows Error Reporting.
+- **Windows 11 25H2 / 26H2** (shown on build 26200 and newer) — Windows AI policies (Recall, Click to Do, Settings agent), Paint AI (Cocreator, Generative Fill, Image Creator), Microsoft ads and recommendations (Cloud Content), search without web, cloud, location and suggestions, Start without the Recommended section and with widgets off, Delivery Optimization without P2P sharing, and reserved storage freed with the official DISM command. Each item is a documented Microsoft policy (`WindowsAI`, `Paint`, `CloudContent`, `Windows Search`, `Explorer`, `Dsh`, `DeliveryOptimization`, `NewsAndInterests`) or a stock `powercfg`/DISM call, and every change is journalled for one-click undo like the rest.
 
 Every item states what it changes and whether it needs administrator rights. While the run is
 going, the **Progress** panel marks each item live: `⏳` being applied now (with a "3 of 8" counter
@@ -301,13 +391,24 @@ Swept is built around the assumption that a cleaner must never be able to eat yo
     rather than guessed at. Restore points are handled only through the built-in cmdlets
     (`Get-ComputerRestorePoint`, `Checkpoint-Computer`, `Restore-Computer`), and a restore point
     number is validated as an integer before it goes anywhere near a command line.
+14. **Third-party cleanup rules are treated as hostile input.** `winapp2.ini` is written by
+    strangers, so every `FileKey` goes through the same root, blacklist and personal-folder checks
+    as the built-in categories before it becomes a job; a rule that fails them is dropped and
+    counted, not quietly cleaned. `RegKey` rules go through a separate, stricter gate: only
+    `HKCU` and elevated `HKLM`, a deny list for system and startup branches, no wildcards, a
+    minimum path depth, bounded enumeration and recursion, and a JSONL backup before every
+    deletion. Scan-only mode writes nothing to the registry, and rules denied at runtime are
+    counted as skipped in the Operations log rather than hidden.
 
 ### How these claims are checked
 
-Every point above is covered by a test suite in `tests/`, not by a promise in this file: the
-whitelist, the blacklist, the reparse-point escape, the personal-folder refusal, the update
-contract, the rollback journal and the restore-point parsing each have their own tests, and the
-suite runs on every push in GitHub Actions.
+Most points above are covered by the permanent test suite in `tests/`, not by a promise in this
+file: the whitelist, the blacklist, the reparse-point escape, the personal-folder refusal, the
+update contract, the rollback journal, the `winapp2.ini` parser and its filters, the `RegKey`
+policy, the Windows 11 25H2/26H2 tweaks and every fix from the 2026-12-19 security audit each have
+their own tests, and the suite runs on every push in GitHub Actions. The GUI and the installer tab
+have no automated tests; `TESTING.md` lists those and the other gaps explicitly rather than
+pretending the repository contains them.
 
 ```bat
 pip install -r requirements-dev.txt
@@ -317,8 +418,9 @@ python -m pytest
 The tests build a temporary fake system — their own `%LOCALAPPDATA%`, `%SystemRoot%` and
 `Program Files` — so they never touch the real profile of the machine they run on, and a failing
 assertion cannot delete anything outside `tmp_path`. A few of them are written specifically to fail
-if a safety check is weakened: the junction-escape test creates a real junction pointing at
-`Documents` and expects the delete path to refuse it.
+if a safety check is weakened: the junction-escape test makes the allowed directory resolve into
+`System32` and expects the delete path to refuse it, and `tests/test_isolation.py` tries to break
+out of the sandbox on purpose to prove the guard holds.
 
 What is covered, what is checked by hand, and what is not covered at all is written down in
 [TESTING.md](TESTING.md). The list of gaps there is longer than the list of guarantees above,

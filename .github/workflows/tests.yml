@@ -1,7 +1,9 @@
 name: tests
 
-# Сборка проверяется на каждый push и на каждый pull request: тесты и линтер
-# должны падать раньше, чем сломанный код попадёт в релиз.
+# Сборка проверяется на каждый push и на каждый pull request: тесты, линтер
+# с правилами безопасности и аудит зависимостей должны падать раньше, чем
+# сломанный код попадёт в релиз. Отдельный шаг — bandit: он ловит не только
+# стиль, но и опасные вызовы, которые ruff не покрывает.
 on:
   push:
     branches: [main]
@@ -32,8 +34,17 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      - name: Lint
+      - name: Lint (ruff, включая S*)
         run: python -m ruff check .
+
+      - name: Security scan (bandit, medium и выше)
+        run: >-
+          python -m bandit -r .
+          -x ./.build,./.git,./_archive,./dist,./__pycache__,./tests
+          -ll
+
+      - name: Known vulnerabilities in dependencies
+        run: python -m pip_audit -r requirements.txt
 
       - name: Tests
         run: python -m pytest

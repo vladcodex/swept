@@ -33,7 +33,17 @@ and a modified version must not be distributed under the same name without
 saying that it was modified.
 
 
-4. Contact
+4. Bundled rules database
+-------------------------
+`assets/rules/winapp2_safe_all.ini` is a filtered subset of the community
+Winapp2 database (https://github.com/MoscaDotTo/Winapp2), distributed under
+Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0). The file keeps
+its own licence and attribution header; it is a separate data work, not part
+of the MIT-licensed source code. Sections marked `Warning=`, credential and
+autofill paths were removed by Swept's safety filter before bundling.
+
+
+5. Contact
 ----------
 Questions about reuse, redistribution, or licensing:
 https://github.com/vladcodex/swept/issues

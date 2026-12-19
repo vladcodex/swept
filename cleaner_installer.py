@@ -109,6 +109,11 @@ try:  # локализация необязательна: модуль долж
 except Exception:  # pragma: no cover
     i18n = None
 
+try:  # путь к штатным утилитам берём из одного места (core.system_tool)
+    import cleaner_core as core
+except Exception:  # pragma: no cover
+    core = None
+
 IS_WINDOWS = os.name == "nt"
 
 # Не показывать чёрное окно консоли у дочерних процессов.
@@ -926,7 +931,9 @@ def _harden_dir_ctypes(path: str) -> None:
 
 def _read_acl_pywin32(path: str) -> tuple:
     sd = win32security.GetNamedSecurityInfo(
-        path, win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION)
+        path, win32security.SE_FILE_OBJECT,
+        win32security.DACL_SECURITY_INFORMATION
+        | win32security.OWNER_SECURITY_INFORMATION)
     control, _revision = sd.GetSecurityDescriptorControl()
     protected = bool(control & win32security.SE_DACL_PROTECTED)
     dacl = sd.GetSecurityDescriptorDacl()
@@ -936,15 +943,19 @@ def _read_acl_pywin32(path: str) -> tuple:
             ace = dacl.GetAce(index)
             if len(ace) >= 3 and ace[2] is not None:
                 sids.append(win32security.ConvertSidToStringSid(ace[2]))
-    return protected, sids
+    owner = sd.GetSecurityDescriptorOwner()
+    owner_sid = win32security.ConvertSidToStringSid(owner) if owner is not None else ""
+    return protected, sids, owner_sid
 
 
 def _read_acl_ctypes(path: str) -> tuple:
     sd = ctypes.c_void_p()
     dacl = ctypes.c_void_p()
+    owner = ctypes.c_void_p()
     rc = _advapi32.GetNamedSecurityInfoW(
-        path, _SE_FILE_OBJECT, _DACL_SECURITY_INFORMATION,
-        None, None, ctypes.byref(dacl), None, ctypes.byref(sd))
+        path, _SE_FILE_OBJECT,
+        _DACL_SECURITY_INFORMATION | _OWNER_SECURITY_INFORMATION,
+        ctypes.byref(owner), None, ctypes.byref(dacl), None, ctypes.byref(sd))
     if rc != 0:
         raise InstallerSecurityError(f"GetNamedSecurityInfo: код {rc}")
     try:
@@ -966,7 +977,13 @@ def _read_acl_ctypes(path: str) -> tuple:
                 if _advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(text)):
                     sids.append(text.value)
                     _kernel32.LocalFree(text)
-        return protected, sids
+        owner_sid = ""
+        if owner:
+            text = wt.LPWSTR()
+            if _advapi32.ConvertSidToStringSidW(owner, ctypes.byref(text)):
+                owner_sid = text.value
+                _kernel32.LocalFree(text)
+        return protected, sids, owner_sid
     finally:
         _kernel32.LocalFree(sd)
 
@@ -1160,9 +1177,14 @@ _HRESULT_TEXT = {
 
 def _powershell_signature(path: str) -> dict:
     """Статус, тип и издатель подписи через безопасный вызов PowerShell."""
-    powershell = os.path.join(
-        os.environ.get("SystemRoot", r"C:\Windows"),
-        "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    # Путь к powershell.exe — из одного места (core.system_tool): он всегда
+    # внутри System32 и не берётся из PATH.
+    if core is not None:
+        powershell = core.system_tool("powershell.exe", "WindowsPowerShell", "v1.0")
+    else:  # pragma: no cover - ядро недоступно только в урезанной сборке
+        powershell = os.path.join(
+            os.environ.get("SystemRoot", r"C:\Windows"),
+            "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
     script = (
         "$s = Get-AuthenticodeSignature -LiteralPath $env:SWEPT_SIG_PATH; "
         "$o = [ordered]@{ "
@@ -1175,9 +1197,11 @@ def _powershell_signature(path: str) -> dict:
     )
     env = dict(os.environ)
     env["SWEPT_SIG_PATH"] = path  # путь через env — без кавычек и спецсимволов в cmd
+    # Путь НЕ подставляется в текст скрипта: он читается из переменной среды
+    # через -LiteralPath, поэтому кавычки и `;` в имени файла остаются данными.
     proc = subprocess.run(
-        [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-         "-Command", script],
+        [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+         "-Command", script],  # shell=False, скрипт константен; путь только в env
         shell=False, capture_output=True, text=True, errors="ignore",
         timeout=90, creationflags=CREATE_NO_WINDOW, env=env)
     if proc.returncode != 0 or not proc.stdout.strip():
@@ -1366,9 +1390,15 @@ def _ensure_secure_dir(on_log=None) -> str:
     _assert_not_reparse(SECURE_DIR)
     _harden_dir(SECURE_DIR)
 
-    protected, sids = _read_acl(SECURE_DIR)
+    protected, sids, owner = _read_acl(SECURE_DIR)
     if not protected:
         raise InstallerSecurityError("Наследование DACL не отключено")
+    # Владелец каталога тоже должен быть доверенным: если папку заранее
+    # создал обычный пользователь, он остаётся владельцем и может вернуть
+    # себе WRITE_DAC, даже когда DACL уже подменена.
+    if owner not in (SID_SYSTEM, SID_ADMINS):
+        raise InstallerSecurityError(
+            f"Владелец папки не SYSTEM/Administrators: {owner or '—'}")
     unexpected = set(sids) - {SID_SYSTEM, SID_ADMINS}
     if unexpected:
         raise InstallerSecurityError(f"В DACL остались лишние субъекты: {sorted(unexpected)}")
@@ -1543,23 +1573,67 @@ def is_valid_package_id(pkg_id: str) -> bool:
     return bool(pkg_id) and pkg_id.strip().lower() in CATALOG
 
 
+_SEARCH_INDEX = None
+
+
+def _build_search_index():
+    """Предрасчёт «сена» для поиска: имя, kind, домен URL, токены и группы.
+
+    Считается один раз (CATALOG статичен) и кэшируется в _SEARCH_INDEX.
+    Поиск охватывает ключ, название (ru/en), тип установщика (kind),
+    домен ссылки (вендор) и названия/описания наборов (групп), в которые
+    входит пакет, — поэтому «msi», «browser», «visual c++» тоже находят.
+    """
+    global _SEARCH_INDEX
+    if _SEARCH_INDEX is not None:
+        return _SEARCH_INDEX
+    # Какие наборы (группы) содержат каждый ключ — для поиска по имени группы.
+    key_groups = {}
+    for preset in APP_PRESETS:
+        for _label, k in preset.get("packages", []):
+            key_groups.setdefault(k, []).append(preset)
+    index = {}
+    for key, entry in CATALOG.items():
+        parts = [key, entry.get("title", ""), entry.get("title_en", "")]
+        kind = entry.get("kind", "")
+        if kind:
+            parts.append(kind)
+        url = entry.get("url", "")
+        if url:
+            parts.append(url.lower())  # домен/вендор
+        for tok in entry.get("tokens") or []:
+            parts.append(tok)
+        for preset in key_groups.get(key, []):
+            parts.append(preset.get("title", ""))
+            parts.append(preset.get("title_en", ""))
+            parts.append(preset.get("desc", ""))
+            parts.append(preset.get("desc_en", ""))
+        index[key] = " ".join(parts).lower()
+    _SEARCH_INDEX = index
+    return index
+
+
 def search_packages(query: str, on_log=None) -> list:
     """
     Поиск по каталогу лаунчеров (совместимость с вкладкой «Установка»).
 
-    Возвращает [{"name","id","version","source"}]. Пустой запрос — весь каталог.
+    Ищет по ключу, названию (ru/en), типу установщика (kind), домену URL
+    и названиям/описаниям групп (наборов). Возвращает
+    [{"name","id","version","source","kind"}]. Пустой запрос — весь каталог.
     """
     text = (query or "").strip().lower()
     _log(on_log, f"Поиск: {query!r}")
+    index = _build_search_index()
     results = []
-    for key, entry in CATALOG.items():
-        haystack = " ".join((key, entry["title"], entry.get("title_en", ""))).lower()
+    for key, haystack in index.items():
+        entry = CATALOG[key]
         if not text or text in haystack:
             results.append({
                 "name": entry["title"],
                 "id": key,
                 "version": "latest",
                 "source": "official CDN",
+                "kind": entry.get("kind", ""),
             })
     _log(on_log, f"Найдено: {len(results)}")
     return results

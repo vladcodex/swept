@@ -24,13 +24,20 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(BASE, ".build")
 APP_NAME = "Swept"
-VERSION = (1, 5, 5, 0)
+# Номер версии живёт в cleaner_version.py — здесь он только читается.
+# Раньше он был продублирован кортежем, и подъём версии требовал помнить
+# о пяти файлах сразу.
+sys.path.insert(0, BASE)
+from cleaner_version import VERSION as VERSION_TEXT  # noqa: E402
+from cleaner_version import VERSION_TUPLE as VERSION  # noqa: E402
+
 ICON = os.path.join(BASE, "app.ico")
 ENTRY = os.path.join(BASE, "cleaner_gui.py")
 # Имя маркера портативной сборки (должно совпадать с cleaner_settings.PORTABLE_MARKER).
@@ -98,6 +105,33 @@ def write_version_info(exe_name: str) -> str:
     return path
 
 
+def check_installer_version() -> str:
+    """
+    Сверяет версию с installer/setup.iss.
+
+    Inno Setup — единственное место, откуда номер версии нельзя прочитать
+    из Python, поэтому он остаётся ручной копией. Молча разошедшиеся номера
+    означают установщик «1.5.9», который ставит «1.6.0», — такую сборку
+    лучше не выпускать вовсе. Возвращает текст предупреждения или "".
+    """
+    iss = os.path.join(BASE, "installer", "setup.iss")
+    if not os.path.isfile(iss):
+        return ""
+    try:
+        with open(iss, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return ""
+    found = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', text)
+    if not found:
+        return "installer/setup.iss: MyAppVersion not found"
+    if found.group(1).strip() != VERSION_TEXT:
+        return ("version mismatch: cleaner_version.VERSION={} "
+                "but installer/setup.iss MyAppVersion={}").format(
+                    VERSION_TEXT, found.group(1).strip())
+    return ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build Swept into an exe")
     parser.add_argument("--no-admin", action="store_true",
@@ -120,6 +154,12 @@ def main() -> int:
 
     if not os.path.isfile(ENTRY):
         print("Entry point not found: " + ENTRY)
+        return 1
+
+    mismatch = check_installer_version()
+    if mismatch:
+        print("[ERROR] " + mismatch)
+        print("        Update installer/setup.iss or cleaner_version.py, then rebuild.")
         return 1
 
     name = args.name
@@ -147,6 +187,19 @@ def main() -> int:
         "--exclude-module", "tkinter.test",
         "--exclude-module", "unittest",
         "--exclude-module", "pydoc_data",
+        # --collect-all customtkinter затягивает в граф ВСЕ подмодули Pillow,
+        # включая необязательные ветки (PIL.TiffImagePlugin, PIL._imagingcms,
+        # PIL.PdfParser). Они импортируют numpy, cryptography и psutil «на
+        # всякий случай», хотя приложению эти пакеты не нужны ни в одной
+        # строке: картинки читаются через _imaging.pyd (PNG/ICO), TLS —
+        # через ssl. В поставке это давало +39 МБ (numpy 27 МБ вместе с
+        # numpy.libs, cryptography 11 МБ) и три лишних дерева сторонних
+        # бинарников в приложении, которое запускается от администратора.
+        # Проверено пробной сборкой: импорты, иконка и проверки путей живы.
+        "--exclude-module", "numpy",
+        "--exclude-module", "cryptography",
+        "--exclude-module", "psutil",
+        "--exclude-module", "setuptools",
         # Уровень оптимизации 2 вырезает из байткода докстринги и assert.
         # Докстринги в этом проекте подробные — они объясняют, зачем каждая
         # проверка нужна, — и в собранном exe превращаются в готовую карту
@@ -172,6 +225,9 @@ def main() -> int:
     cmd.append(ENTRY)
 
     print("Building: " + " ".join(cmd))
+    # Список аргументов, без оболочки: строки приходят из аргументов
+    # командной строки самого сборщика, а не из сети или файла правил.
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
     result = subprocess.run(cmd, cwd=BASE)
     if result.returncode != 0:
         print("\n[ERROR] PyInstaller exited with code {}".format(result.returncode))

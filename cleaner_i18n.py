@@ -25,6 +25,8 @@ cleaner_i18n.py — переключение языков интерфейса (
 
 from __future__ import annotations
 
+from cleaner_version import VERSION_TEXT
+
 # Текущий язык: "ru" или "en".
 LANG = "ru"
 
@@ -49,11 +51,6 @@ STRINGS = {
     "ru": {
         # ---------------------------------------------------------- общее
         "app.title": "Swept — безопасная очистка системы",
-        "app.brand": "🧹  Swept",
-        "app.subtitle": "Безопасная очистка Windows 10/11, удаление следов "
-                        "и установка программ",
-        "admin.yes": "🛡  Права администратора: ЕСТЬ",
-        "admin.no": "⚠  Права администратора: НЕТ",
         "admin.chip_yes": "ADMIN",
         "admin.chip_no": "БЕЗ ПРАВ",
         "lang.label": "Язык",
@@ -80,6 +77,64 @@ STRINGS = {
         "settings.scan_only": "Только сканировать",
         "settings.scan_only_hint": "Кнопка «Очистить» покажет, что удалила бы, "
                                    "но ничего не тронет. Настройка сохраняется.",
+        "settings.section_library": "Библиотека правил",
+        "settings.library_missing": "Файл правил не найден — работает встроенный "
+                                    "набор. Обновление скачает базу winapp2.ini.",
+        "settings.library_path": "Файл: {0}",
+        "settings.library_bundled": "База: встроенная (безопасные "
+                                     "правила Swept)",
+        "settings.library_stats": "Разделов в базе: {0} · подходит этому ПК: {1}",
+        "settings.library_update": "Обновить библиотеку",
+        "settings.library_download": "Скачать библиотеку",
+        "settings.library_downloading": "Скачиваю и сохраняю библиотеку…",
+        "settings.library_saved": "Библиотека сохранена: {path}",
+        "settings.library_dir": "Папка для библиотеки",
+        "settings.library_dir_ph": "Пусто = %LOCALAPPDATA%\\Swept "
+                                   "(в портативной сборке — рядом с exe)",
+        "settings.library_filtered": "Отброшено фильтром безопасности: {n} "
+                                     "(разделы с Warning)",
+        "settings.library_warning_filtered": "Отброшено фильтром безопасности: "
+                                             "{n} (разделы с Warning)",
+        "settings.library_safe": "Отмечено по умолчанию (безопасные кэш/лог/temp): {n}",
+        "settings.library_community_hint": "Правила сообщества видны в списке, "
+                                           "но не отмечены галочкой: по правилам "
+                                           "Winapp2/CCleaner их нужно включать "
+                                           "самостоятельно. Звёздочка «*» в имени — "
+                                           "лишь метка winapp2.ini, а не признак "
+                                           "опасности. Разделы с Warning= скрыты "
+                                           "фильтром. Проверяйте выбор перед очисткой.",
+        "settings.library_updating": "Скачиваю базу правил…",
+        "settings.library_done": "База правил обновлена: разделов {0}.",
+        "settings.library_failed": "Не удалось обновить базу: {0}",
+        "settings.library_err_url": "Внутренняя ошибка: неверный адрес базы.",
+        "settings.library_err_write": "Не удалось записать файл: нет прав или места на диске.",
+        "settings.library_err_network": "Сетевая ошибка — проверьте подключение к интернету.",
+        "settings.library_err_empty": "Сервер вернул пустой файл.",
+        "settings.library_err_size": "Файл подозрительно большой — скачивание отменено.",
+        "settings.library_err_bad_file": "Скачанный файл не похож на базу winapp2.ini.",
+        "settings.library_err_hash": "Файл не совпал с закреплённым SHA-256 — загрузка отменена.",
+        "settings.library_url_ph": "Адрес своего winapp2.ini (https, GitHub) — пусто = база сообщества",
+        "settings.library_reload": "Перечитать файл с диска",
+        "settings.library_reloading": "Перечитываю правила…",
+        "settings.library_reloaded": "Файл правил перечитан: разделов {0}.",
+        "settings.library_meta": "Версия базы: {version} · обновлена: {updated}",
+        "settings.library_auto": "Автообновление безопасных правил при запуске",
+        "settings.library_auto_installed": "База правил обновлена автоматически: "
+                                           "версия {version}, отфильтровано "
+                                           "небезопасных разделов: {dropped}.",
+        "settings.library_auto_failed": "Автообновление базы правил не удалось: "
+                                        "{error}",
+        "settings.library_check": "Проверить версию базы",
+        "settings.library_checking": "Проверяю версию базы…",
+        "settings.library_new_available": "Доступна новая версия базы: {version}. Нажмите «Обновить библиотеку».",
+        "settings.library_up_to_date": "База актуальна: версия {version}.",
+        "settings.library_check_failed": "Не удалось проверить версию базы: {error}",
+        "settings.library_hint": "По умолчанию — база сообщества с "
+                                 "github.com/MoscaDotTo/Winapp2 (лицензия CC BY-SA 4.0, "
+                                 "атрибуция и share-alike). Можно указать ссылку на СВОЙ "
+                                 "winapp2.ini в GitHub. «Скачать библиотеку» сохраняет "
+                                 "файл в выбранной папке и запоминает путь на будущее. "
+                                 "Только https с github.com/raw.githubusercontent.com.",
         "settings.section_updates": "Обновления",
         "settings.version_now": "Текущая версия: {0}",
         "settings.check_updates": "Проверить обновления",
@@ -98,15 +153,9 @@ STRINGS = {
         "settings.close": "Закрыть",
 
         # --------------------------------------------------------- вкладки
-        "tab.clean": "  🧹 Очистка  ",
-        "tab.install": "  📦 Установка  ",
-        "tab.optimize": "  ⚡ Оптимизация  ",
-        "tab.log": "  📋 Журнал  ",
-        "tab.schedule": "  ⏰ Расписание  ",
-
         # --- оболочка Orbit: модули, рельсы, лента ---
         "app.name": "SWEPT",
-        "app.version": "v1.5.5",
+        "app.version": VERSION_TEXT,
         "mod.clean": "Очистка",
         "mod.clean.sub": "Категории мусора и кэшей",
         "mod.install": "Установка",
@@ -119,6 +168,8 @@ STRINGS = {
         "mod.log.sub": "История всех операций",
         "mod.winsxs": "WinSxS",
         "mod.winsxs.sub": "Хранилище компонентов через DISM",
+        "mod.apps": "Приложения",
+        "mod.apps.sub": "Кэши и логи установленных программ",
         "rail.system": "Система",
         "rail.disk": "Диск C:",
         "rail.temp": "Временные файлы",
@@ -141,6 +192,19 @@ STRINGS = {
         "clean.actions_hint": "Кнопки «Анализ», «Очистить» и «Стоп» — в нижней ленте.",
         "clean.top": "Крупнейшие категории",
         "clean.top_empty": "Появятся после анализа",
+        "clean.rules_show": "Правила",
+        "clean.rules_hide": "Скрыть правила",
+        "clean.lib_system": "Категории из winapp2.ini",
+        "clean.lib_apps": "Приложения из winapp2.ini",
+        "clean.lib_loading": "Читаю правила…",
+        "clean.lib_hint": "Правила не найдены. Нажмите «Правила» внизу и "
+                          "укажите winapp2.ini — или обновите список там же.",
+        "clean.lib_empty": "Правила загружены, но ничего подходящего на этом ПК "
+                           "в них не найдено.",
+        "clean.lib_none_system": "В этом файле правил нет разделов Windows. Они "
+                                 "появятся, когда рядом с программой будет "
+                                 "полный winapp2.ini.",
+        "clean.lib_none_apps": "В этом файле правил нет разделов для программ.",
         "winsxs.b1": "Удаляются только устаревшие компоненты и резервные копии обновлений.",
         "winsxs.b2": "Ключ /ResetBase не используется — последнее обновление остаётся откатываемым.",
         "winsxs.b3": "Очистку нельзя прервать: она занимает от 5 до 20 минут.",
@@ -195,6 +259,7 @@ STRINGS = {
         "clean.total_sim": "Найдено (симуляция): {}",
         "clean.browser_options": "Что очищать",
         "clean.browser_caution": "Удаляет личные данные браузера",
+
         "dlg.browser_opt_title": "Удаление личных данных",
         "dlg.browser_opt_text": "Вы включаете «{0}». Это безвозвратно удалит "
                                 "личные данные браузера (cookie, историю, пароли "
@@ -215,8 +280,119 @@ STRINGS = {
         "btn.analyze": "🔍  Анализ",
         "btn.clean": "🧹  Очистить",
         "btn.stop": "⏹  Стоп",
-        "btn.select_all": "Выбрать всё",
         "btn.clear_all": "Снять всё",
+        "btn.report": "📄  Отчёт",
+
+        # ---------------------------------------------------------- отчёт
+        # Выгрузка того, что нашёл анализ: разбор спорной очистки, сравнение
+        # двух сканов, передача списка другому человеку.
+        "report.dialog_title": "Сохранить отчёт о сканировании",
+        "report.saved": "Отчёт сохранён:\n{}\nстрок: {}, размер: {}",
+        "report.saved_json": "Отчёт сохранён:\n{}\nкатегорий: {}, размер: {}",
+        "report.failed": "Не удалось сохранить отчёт: {}",
+        "report.failed_title": "Отчёт",
+        "report.empty": "Пока нечего выгружать: сначала выполните анализ.",
+        "report.col_category": "Категория",
+        "report.col_kind": "Тип",
+        "report.col_path": "Путь",
+        "report.col_size": "Размер, байт",
+        "report.kind_file": "Файл",
+        "report.kind_folder": "Папка",
+        "report.truncated": "Список обрезан: показаны первые {} строк",
+        "report.filter_csv": "Таблица CSV",
+        "report.filter_json": "JSON",
+
+        # ------------------------------------------------------- приложения
+        "apps.title": "Приложения",
+        "apps.search": "Поиск приложения…",
+        "apps.show_missing": "Показывать ненайденные",
+        "apps.control": "Управление",
+        "apps.rules": "{} правил",
+        "apps.reg_items": "{} записей реестра",
+        "apps.reg_items_short": "+{} реестр",
+        "apps.no_safe_rules": "только защищённые пути",
+        "apps.not_found": "не найдено",
+        "apps.danger_tag": "реестр",
+        "apps.empty": "Список пуст: правила не найдены.\n"
+                      "Положите winapp2.ini рядом с программой\n"
+                      "или укажите файл кнопкой справа.",
+        "apps.filter_empty": "Под фильтр ничего не подошло.",
+        "apps.show_more": "Показать ещё {}…",
+        "apps.selected": "Выбрано приложений: {}",
+        "apps.found": "Найдено: {}",
+        "apps.total_zero": "Найдено: 0 Б",
+        "apps.source_ini": "Файл правил: {}",
+        "apps.source_builtin": "winapp2.ini не найден — только встроенные правила.",
+        "apps.source_bundled": "Встроенная база: {sections} разделов, "
+                               "версия {version}",
+        "apps.update_rules": "⬆ Обновить",
+        "apps.use_bundled": "↺ Встроенные",
+        "apps.rules_updating": "Обновляю базу правил…",
+        "apps.rules_update_title": "База правил",
+        "apps.rules_updated": "База обновлена: разделов {sections}, "
+                              "версия {version}.\n"
+                              "Небезопасных отброшено: {dropped}.",
+        "apps.rules_updated_log": "База правил обновлена: версия {version}, "
+                                  "небезопасных отброшено {dropped}.",
+        "apps.rules_update_failed": "Не удалось обновить базу: {}",
+        "apps.rules_bundled_on": "Включена встроенная база правил: "
+                                 "{sections} разделов.",
+        "apps.bundled_missing": "Встроенная база не найдена в этой сборке.",
+        "apps.skipped": "Пропущено небезопасных правил: {}",
+        "apps.reg_skipped": "Отброшено при разборе правил RegKey: {} (битые или сверх лимита)",
+        "apps.pick_ini": "Указать .ini",
+        "apps.reload": "Обновить список",
+        "apps.import_package": "📦 Импорт",
+        "apps.scan_package": "🔎 Проверить",
+        "apps.import_title": "Импорт правил из пакета",
+        "apps.scan_title": "Проверка пакета правил",
+        "apps.package_filter": "Пакет правил (*.zip, *.ini)",
+        "apps.package_working": "Разбираю пакет правил: {}",
+        "apps.package_report_title": "Проверка пакета",
+        "apps.package_report": "Файлов: {files}\nРазделов: {sections}\n"
+                               "Безопасных: {safe}\nОтброшено: {dropped}",
+        "apps.package_reasons": "Причины: Warning= — {warning}, "
+                                "пароли/автозаполнение — {credentials}, "
+                                "опасные пути — {unsafe_path}, "
+                                "пустые — {empty}",
+        "apps.package_dropped_list": "Отброшены, например: {}",
+        "apps.package_scan_done": "Проверка пакета: безопасных разделов {safe}, "
+                                  "отброшено {dropped}.",
+        "apps.package_imported_title": "Правила добавлены",
+        "apps.package_imported": "Добавлено разделов: {added}\n"
+                                 "Уже было: {existing}\n"
+                                 "Отброшено небезопасных: {dropped}\n"
+                                 "Файл: {path}",
+        "apps.package_imported_log": "Импорт правил: добавлено {added}, уже было "
+                                     "{existing}, отброшено небезопасных "
+                                     "{dropped}.",
+        "apps.package_nothing": "Новых безопасных разделов нет: все уже есть "
+                                "в базе или пакет пуст.",
+        "apps.package_no_safe": "В пакете нет безопасных разделов: отброшено "
+                                "{dropped}. Ничего не добавлено.",
+        "apps.package_error_title": "Пакет правил",
+        "apps.package_err.unsupported": "Это не пакет правил. Нужен .zip, "
+                                        ".ini или папка с .ini.",
+        "apps.package_err.empty": "В пакете нет .ini с правилами.",
+        "apps.package_err.bad_file": "В пакете не найдено ни одного раздела "
+                                     "правил.",
+        "apps.package_err.too_big": "Пакет слишком большой — импорт отменён.",
+        "apps.package_err.zip": "Архив повреждён или не является zip.",
+        "apps.package_err.read": "Не удалось прочитать файл пакета.",
+        "apps.package_err.write": "Не удалось записать базу правил.",
+        "apps.package_err.missing": "Файл или папка не найдены.",
+        "apps.package_err.unknown": "Не удалось разобрать пакет правил.",
+        "apps.select_detected": "Выбрать найденные",
+        "apps.select_safe": "Всё безопасное",
+        "apps.select_all": "Выбрать все",
+        "apps.clear_all": "Снять все",
+        "apps.actions_hint": "«Анализ» и «Очистить» в нижней ленте работают\n"
+                             "с отмеченными приложениями. «Только безопасные»\n"
+                             "отмечает все доступные правила, кроме личных данных.",
+        "apps.ini_loaded": "Загружен файл правил: {}",
+        "apps.ini_empty": "В файле нет правил очистки: {}",
+        "apps.ini_bad_title": "Файл правил",
+        "apps.scan_hint": "Сначала нажмите «Анализ», чтобы увидеть объём.",
 
         # --------------------------------------------- хранилище компонентов
         "winsxs.title": "Хранилище компонентов (WinSxS)",
@@ -338,6 +514,21 @@ STRINGS = {
                           "Без админа они будут безопасно пропущены.",
         "btn.apply": "⚙  Применить выбранное",
         "btn.restore_point": "🛡  Точка восстановления",
+        "btn.backup": "💾  Бэкап",
+        "browser.menu": "🌐  Браузеры",
+        "browser.title": "Браузеры",
+        "browser.private": "🕶  Приватное окно",
+        "browser.cache_only": "🧹  Очищать только кэш",
+        "browser.note": "Куки, история и пароли не удаляются",
+        "browser.none": "Браузеры не найдены",
+        "browser.opened": "Открыто приватное окно: {}",
+        "browser.open_failed": "Не удалось открыть браузер: он не найден "
+                               "или не запустился.",
+        "browser.cache_only_title": "Только кэш",
+        "browser.cache_only_done": "Включён режим «только кэш» для браузеров "
+                                   "(отмечено: {n}). Куки, история, формы и "
+                                   "пароли не удаляются — нажмите «Очистить».",
+        "browser.cache_only_status": "Браузеры: только кэш",
         "btn.mark_safe": "Отметить безопасные",
         "opt.running": "Оптимизация Windows…",
         "opt.restore_running": "Создание точки восстановления…",
@@ -445,6 +636,17 @@ STRINGS = {
         "diag.cause_background": "Фоновые приложения разрешены",
         "diag.cause_power": "Схема питания: {plan}",
         "diag.cause_visualfx": "Визуальные эффекты на максимум",
+        "diag.cause_junk": "Мусора на {size} ({count} файлов) — можно освободить",
+        "diag.junk_hint": "Что можно освободить:",
+        "diag.junk_top": "Больше всего: {place} — {size}",
+        "diag.junk_action": "Найти и отметить",
+        "diag.junk_busy": "Сначала дождитесь завершения текущей операции.",
+        "diag.junk_busy_title": "Операция уже идёт",
+        "diag.junk_place_temp": "временные файлы",
+        "diag.junk_place_update": "кэш обновлений",
+        "diag.junk_place_prefetch": "Prefetch",
+        "diag.junk_place_dumps": "дампы сбоев",
+        "diag.junk_place_recycle": "Корзина",
         "diag.plan_high": "высокая производительность",
         "diag.plan_balanced": "сбалансированная",
         "diag.plan_saver": "экономия энергии",
@@ -453,19 +655,29 @@ STRINGS = {
         # ---------------------------------------------------------- журнал
         "log.title": "📋  Журнал операций",
         "status.ready": "Готово к работе",
+        "status.rules_package": "Разбираю пакет правил…",
         "status.done": "Готово",
         "status.stopping": "Останавливаю…",
         "status.scanning": "Сканирование…",
         "status.cleaning": "Очистка…",
         "status.opt_done": "Оптимизация завершена",
         "status.restore_done": "Точка восстановления создана",
+        "status.backup_running": "Создаю бэкап…",
+        "status.backup_done": "Бэкап создан",
+        "status.error": "Ошибка",
 
         # --------------------------------------------------------- диалоги
         "dlg.ok": "Готово",
         "dlg.error": "Ошибка",
         "dlg.optimization": "Оптимизация",
         "dlg.restore_done": "Точка восстановления",
+        "dlg.backup_title": "Бэкап Swept",
+        "dlg.backup_done": "Бэкап сохранён:\n{}\n\nНастроек: {}\nЗаписей реестра: {}",
         "dlg.confirm": "Подтверждение",
+        "dlg.library_title": "Библиотека обновлена",
+        "dlg.library_restart": "База правил обновлена: разделов {0}.\n\n"
+                               "Перезапустить программу, чтобы применить новые "
+                               "правила полностью?",
         "dlg.no_admin_title": "Нет прав администратора",
         "dlg.no_admin_text": "Программа запущена без прав администратора.\n\n"
                              "Часть системных файлов (C:\\Windows\\Temp, кэш обновлений) "
@@ -486,6 +698,13 @@ STRINGS = {
                                     "быть заняты работающими процессами, и очистка пропустит "
                                     "часть файлов или не сможет удалить их.\n\n"
                                     "Закрыть браузеры перед очисткой?",
+        "dlg.browser_running_scan_text": "Запущены браузеры: {}.\n\nИх кэш, история и куки "
+                                    "могут быть заняты процессами: анализ покажет "
+                                    "неполный результат.\n\n"
+                                    "Закрыть браузеры перед анализом?",
+        "dlg.recycle_title": "Очистка Корзины",
+        "dlg.recycle_text": "В Корзине {} объектов ({}).\n\nФайлы будут удалены "
+                            "БЕЗВОЗВРАТНО. Очистить Корзину сейчас?",
         "dlg.pkg_select_title": "Выбор пакета",
         "dlg.pkg_select_text": "Введите номер из списка результатов или ID пакета.",
         "dlg.close_title": "Операция выполняется",
@@ -532,6 +751,7 @@ STRINGS = {
         "log.admin_no_2": "    Для полной очистки запустите программу от имени администратора.",
         "log.elevate_failed": "[!] Запрос на перезапуск с правами ушёл, но новая копия "
                               "не появилась. Работаем в этом окне без прав.",
+        "log.restart_failed": "Перезапуск не удался: ",
         "log.stop_requested": "[!] Запрошена остановка…",
         "log.scan_header": "========== СКАНИРОВАНИЕ ==========",
         "log.clean_header": "========== ОЧИСТКА ({}) ==========",
@@ -545,15 +765,37 @@ STRINGS = {
         "log.browsers_closed": "  ✔ Браузеры закрыты: {}.",
         "log.browsers_close_failed": "  ⚠ Не удалось закрыть браузеры: {} — очистка "
                                      "продолжится без закрытия.",
+        "log.browsers_skipped": "  ⚠ Браузеры оставлены открытыми: {} — их правила "
+                                "пропущены.",
+        "log.recycle_cancelled": "  ⚠ Корзина пропущена: пользователь не подтвердил "
+                                 "её очистку.",
         "log.analysis_status": "Анализ завершён: {}",
         "log.analysis_text": "Анализ завершён.\n\nНайдено: {}\nОбъём: {}",
         "log.clean_result": "{}\n"
-                            "  Удалено объектов: {}\n"
-                            "  Пропущено: {}\n"
-                            "  Ошибок доступа: {}\n"
+                            "  Удалено файлов: {}\n"
+                            "  Пропущено файлов: {}\n"
+                            "  Ошибок удаления: {}\n"
                             "  Освобождено: {}",
+        "log.recycle_result": "  Корзина: очищено объектов — {}",
+        "log.recycle_result_sim": "  Корзина: будет очищено объектов — {}",
+        "log.reg_result": "  Записей реестра: удалено {}, пропущено {}, ошибок {}",
+        "log.clean_denied": "  ⛔ Отказано в доступе к {} объектам — они остались "
+                            "в списке. Запустите программу от имени "
+                            "администратора или проверьте владельца файлов.",
+        # Программа собирается с requireAdministrator, поэтому в обычном
+        # запуске «запустите от админа» — неверный совет: права уже есть.
+        # Отказ в этом случае означает владельца/ACL, а не недостаток прав.
+        "log.clean_denied_admin": "  ⛔ Отказано в доступе к {} объектам — они "
+                                  "остались в списке. Права администратора уже "
+                                  "есть: проверьте владельца файлов "
+                                  "(SYSTEM/TrustedInstaller) и отдельные "
+                                  "разрешения, например на журнал безопасности.",
         "log.clean_done": "ОЧИСТКА ЗАВЕРШЕНА",
         "log.sim_done": "СИМУЛЯЦИЯ (файлы не удалялись)",
+        "log.clean_stopped": "ОЧИСТКА ОСТАНОВЛЕНА ПОЛЬЗОВАТЕЛЕМ — часть "
+                             "объектов могла остаться.",
+        "log.scan_stopped": "Анализ остановлен. Найдено: {} объектов, {}.",
+        "status.stopped": "Остановлено",
         "log.finished_error": "Завершено с ошибкой",
         "log.error_text": "Произошла ошибка:\n{}",
         "log.search_done": "Поиск завершён",
@@ -583,10 +825,14 @@ STRINGS = {
                           "  Ошибки: {}",
         "log.opt_detail": "  • {} — {}",
         "log.diag_marked": "  ✔ разбор: отмечено пунктов — {}",
+        "log.junk_jump": "  ✔ переход к очистке: отмечено категорий — {}",
         "log.diag_report": "  • разбор системы: {}/100 — причин: {}",
         "log.restore_ok": "  ✔ точка восстановления системы создана",
         "log.restore_fail": "  ⚠ не удалось создать точку восстановления: {}",
         "log.restore_no_admin": "  ⚠ нужны права администратора — точка восстановления не создана",
+        "log.backup_start": "Создаю бэкап настроек, правил и реестра…",
+        "log.backup_ok": "  ✔ бэкап создан: {} (настроек: {}, записей реестра: {})",
+        "log.backup_fail": "  ⛔ не удалось создать бэкап: {}",
         "msg.install_done": "Установка завершена.",
         "msg.install_error": "Ошибка при установке.",
         "msg.upgrade_done": "Обновление завершено.",
@@ -597,18 +843,52 @@ STRINGS = {
 
         # ------------------------------------------- сообщения ядра (core)
         "core.recycle_stat": "[Корзина] объектов: {}, объём: {}",
+        "core.reg_found": "[Реестр] найдено записей: {}",
+        "core.reg_summary": "[Реестр] удалено: {}, пропущено: {}, ошибок: {}, копия: {}",
+        # Причины отказа cleaner_registry.allowed(). Раньше они попадали в
+        # журнал как есть — по-английски, посреди русского текста. Теперь
+        # каждая переводится; см. reg_reason().
+        "reg.reason.bad_rule": "некорректное правило",
+        "reg.reason.root_unsupported": "корень {} не поддерживается",
+        "reg.reason.root_unknown": "неизвестный корень реестра {}",
+        "reg.reason.admin": "нужны права администратора ({})",
+        "reg.reason.hku_sid": "в HKU нужен подключ с SID и путь ниже него",
+        "reg.reason.protected": "защищённая ветка",
+        "reg.reason.protected_system": "системная ветка Windows — не трогаем",
+        "reg.reason.swept": "настройки Swept",
+        "reg.reason.swept_parent": "родитель настроек Swept",
+        "reg.reason.protected_parent": "родитель защищённой ветки",
+        "reg.reason.too_shallow": "слишком короткий путь",
+        "reg.reason.not_windows": "не Windows",
         "core.no_folder": "[пропуск] нет папки: {}",
         "core.root_unsafe": "[пропуск] небезопасный путь: {}",
         "core.root_reparse": "[пропуск] путь является ссылкой (junction/symlink): {}",
         "core.root_personal": "[пропуск] путь ведёт в личную папку пользователя: {}",
         "core.scanning": "Сканирование: {} ({}/{})",
         "core.cleaning": "Очистка: {} ({}/{})",
-        "core.sim_prefix": "  ◦ (симуляция) ",
-        "core.protected": "  ⛔ защищено, пропуск: {}",
-        "core.busy": "  ⚠ занято/нет доступа: {}",
-        "core.sim_recycle": "  ◦ (симуляция) очистка Корзины",
-        "core.recycle_ok": "  ✔ Корзина очищена",
-        "core.recycle_fail": "  ⚠ не удалось очистить Корзину",
+        # Сообщения журнала ОЧИСТКИ: текст без иконки и отступа — их задаёт
+        # уровень события в cleaner_log.py (единый форматтер).
+        "core.log_section": "═══ {} ═══",
+        "core.log_removed": "удалено: {}",
+        "core.log_simulated": "(симуляция) {}",
+        "core.protected": "защищено, пропуск: {}",
+        "core.busy": "занято/нет доступа: {}",
+        "core.evtx_cleared": "журнал событий очищен: {}",
+        "core.evtx_denied": "журнал событий защищён: {} — нужны права "
+                            "администратора",
+        "core.evtx_security": "журнал безопасности защищён: {} — нужно "
+                              "право «Управление аудитом и журналом "
+                              "безопасности»",
+        "core.evtx_skip": "журнал занят службой событий: {} — пропущен",
+        "core.denied": "отказано в доступе: {} — нужны права "
+                       "администратора или другой владелец файла",
+        "core.credential": "учётные данные не удаляются: {} — пароли, "
+                           "ключи и автозаполнение остаются на месте",
+        "core.denied_more": "…и ещё {} файлов без прав доступа "
+                            "(всего {}) — запустите от имени администратора",
+        "core.sim_recycle": "(симуляция) очистка Корзины",
+        "core.recycle_ok": "Корзина очищена",
+        "core.recycle_fail": "не удалось очистить Корзину",
 
         # -------------------------------------- сообщения оптимизации (opt)
         "opt.admin_required": "нужны права администратора",
@@ -616,6 +896,9 @@ STRINGS = {
         "opt.key_protected": "Windows защищает это значение реестра — изменение недоступно",
         "opt.power_list_fail": "не удалось получить список схем электропитания",
         "opt.not_windows": "[!] Модуль оптимизации работает только в Windows.",
+        "opt.need_build": "требуется Windows 11 25H2/26H2 (build {} или новее)",
+        "opt.need_build_max": "требуется сборка не новее {}",
+        "opt.reserved_storage_unknown": "не удалось определить состояние зарезервированного хранилища",
         "opt.items_count": "Оптимизация: {} пунктов",
         "opt.live_title": "Ход выполнения",
         "opt.badge_admin": " · админ",
@@ -641,11 +924,6 @@ STRINGS = {
     "en": {
         # ---------------------------------------------------------- общее
         "app.title": "Swept — safe Windows cleanup",
-        "app.brand": "🧹  Swept",
-        "app.subtitle": "Safe cleanup of Windows 10/11, trace removal "
-                        "and app installation",
-        "admin.yes": "🛡  Administrator rights: YES",
-        "admin.no": "⚠  Administrator rights: NO",
         "admin.chip_yes": "ADMIN",
         "admin.chip_no": "NO ADMIN",
         "lang.label": "Language",
@@ -672,6 +950,64 @@ STRINGS = {
         "settings.scan_only": "Scan only",
         "settings.scan_only_hint": "The Clean button will report what it would "
                                    "delete without touching anything. Saved.",
+        "settings.section_library": "Rule library",
+        "settings.library_missing": "No rule file found — the built-in set is in "
+                                    "use. Updating downloads the winapp2.ini database.",
+        "settings.library_path": "File: {0}",
+        "settings.library_bundled": "Database: built-in (Swept "
+                                    "safe rules)",
+        "settings.library_stats": "Sections in the database: {0} · usable here: {1}",
+        "settings.library_update": "Update library",
+        "settings.library_download": "Download library",
+        "settings.library_downloading": "Downloading and saving the library…",
+        "settings.library_saved": "Library saved to: {path}",
+        "settings.library_dir": "Save library to folder",
+        "settings.library_dir_ph": "Empty = %LOCALAPPDATA%\\Swept "
+                                   "(next to the exe in portable mode)",
+        "settings.library_filtered": "Dropped by the safety filter: {n} "
+                                     "(Warning sections)",
+        "settings.library_warning_filtered": "Dropped by the safety filter: {n} "
+                                             "(Warning sections)",
+        "settings.library_safe": "Checked by default (safe cache/log/temp): {n}",
+        "settings.library_community_hint": "Community rules are listed but not "
+                                           "checked: Winapp2/CCleaner expects you "
+                                           "to enable them yourself. A trailing "
+                                           "'*' only marks a winapp2.ini entry — "
+                                           "it is not a danger flag. Warning= "
+                                           "sections are filtered out. Review "
+                                           "your selection before cleaning.",
+        "settings.library_updating": "Downloading the rule database…",
+        "settings.library_done": "Rule database updated: {0} sections.",
+        "settings.library_failed": "Could not update the database: {0}",
+        "settings.library_err_url": "Internal error: the database address is invalid.",
+        "settings.library_err_write": "Could not write the file: no permission or no disk space.",
+        "settings.library_err_network": "Network error — check your internet connection.",
+        "settings.library_err_empty": "The server returned an empty file.",
+        "settings.library_err_size": "The file is suspiciously large — download cancelled.",
+        "settings.library_err_bad_file": "The downloaded file does not look like a winapp2.ini database.",
+        "settings.library_err_hash": "The file does not match the pinned SHA-256 — download cancelled.",
+        "settings.library_url_ph": "Your winapp2.ini URL (https, GitHub) — empty = community database",
+        "settings.library_reload": "Reload file from disk",
+        "settings.library_reloading": "Reloading rules…",
+        "settings.library_reloaded": "Rules file reloaded: {0} sections.",
+        "settings.library_meta": "Database version: {version} · updated: {updated}",
+        "settings.library_auto": "Auto-update safe rules at startup",
+        "settings.library_auto_installed": "Rules updated automatically: version "
+                                           "{version}, unsafe sections filtered: "
+                                           "{dropped}.",
+        "settings.library_auto_failed": "Could not auto-update the rule "
+                                        "database: {error}",
+        "settings.library_check": "Check database version",
+        "settings.library_checking": "Checking database version…",
+        "settings.library_new_available": "A newer database is available: {version}. Click 'Update library'.",
+        "settings.library_up_to_date": "Database is up to date: version {version}.",
+        "settings.library_check_failed": "Could not check the database version: {error}",
+        "settings.library_hint": "By default the community database from "
+                                 "github.com/MoscaDotTo/Winapp2 is used (CC BY-SA 4.0, "
+                                 "attribution + share-alike). You can point to YOUR OWN "
+                                 "winapp2.ini on GitHub. 'Download library' saves the "
+                                 "file to the chosen folder and remembers the path. "
+                                 "HTTPS on github.com/raw.githubusercontent.com only.",
         "settings.section_updates": "Updates",
         "settings.version_now": "Current version: {0}",
         "settings.check_updates": "Check for updates",
@@ -690,15 +1026,9 @@ STRINGS = {
         "settings.close": "Close",
 
         # --------------------------------------------------------- вкладки
-        "tab.clean": "  🧹 Cleanup  ",
-        "tab.install": "  📦 Install  ",
-        "tab.optimize": "  ⚡ Optimize  ",
-        "tab.log": "  📋 Log  ",
-        "tab.schedule": "  ⏰ Schedule  ",
-
         # --- Orbit shell: modules, rails, ribbon ---
         "app.name": "SWEPT",
-        "app.version": "v1.5.5",
+        "app.version": VERSION_TEXT,
         "mod.clean": "Cleanup",
         "mod.clean.sub": "Junk and cache categories",
         "mod.install": "Install",
@@ -711,6 +1041,8 @@ STRINGS = {
         "mod.log.sub": "History of every operation",
         "mod.winsxs": "WinSxS",
         "mod.winsxs.sub": "Component store via DISM",
+        "mod.apps": "Applications",
+        "mod.apps.sub": "Caches and logs of installed apps",
         "rail.system": "System",
         "rail.disk": "Drive C:",
         "rail.temp": "Temp files",
@@ -733,6 +1065,19 @@ STRINGS = {
         "clean.actions_hint": "Analyze, Clean and Stop are in the bottom ribbon.",
         "clean.top": "Largest categories",
         "clean.top_empty": "Appear after analysis",
+        "clean.rules_show": "Rules",
+        "clean.rules_hide": "Hide rules",
+        "clean.lib_system": "Categories from winapp2.ini",
+        "clean.lib_apps": "Applications from winapp2.ini",
+        "clean.lib_loading": "Reading rules…",
+        "clean.lib_hint": "No rules found. Press “Rules” at the bottom and "
+                          "point to winapp2.ini — or reload the list there.",
+        "clean.lib_empty": "Rules are loaded, but nothing suitable was found "
+                           "on this PC.",
+        "clean.lib_none_system": "This rule file has no Windows sections. They "
+                                 "appear once a full winapp2.ini sits next to "
+                                 "the program.",
+        "clean.lib_none_apps": "This rule file has no program sections.",
         "winsxs.b1": "Only outdated components and update backups are removed.",
         "winsxs.b2": "/ResetBase is never used — the latest update stays rollbackable.",
         "winsxs.b3": "Cleanup cannot be interrupted: it takes 5 to 20 minutes.",
@@ -787,6 +1132,7 @@ STRINGS = {
         "clean.total_sim": "Found (simulation): {}",
         "clean.browser_options": "What to clean",
         "clean.browser_caution": "Removes the browser's personal data",
+
         "dlg.browser_opt_title": "Removing personal data",
         "dlg.browser_opt_text": "You are enabling “{0}”. This will permanently "
                                 "delete the browser's personal data (cookies, "
@@ -807,8 +1153,119 @@ STRINGS = {
         "btn.analyze": "🔍  Analyze",
         "btn.clean": "🧹  Clean",
         "btn.stop": "⏹  Stop",
-        "btn.select_all": "Select all",
         "btn.clear_all": "Clear all",
+        "btn.report": "📄  Report",
+
+        # ------------------------------------------------------------ report
+        # Export of what the analysis found: reviewing a disputed cleanup,
+        # comparing two scans, handing the list to someone else.
+        "report.dialog_title": "Save scan report",
+        "report.saved": "Report saved:\n{}\nrows: {}, size: {}",
+        "report.saved_json": "Report saved:\n{}\ncategories: {}, size: {}",
+        "report.failed": "Could not save the report: {}",
+        "report.failed_title": "Report",
+        "report.empty": "Nothing to export yet — run the analysis first.",
+        "report.col_category": "Category",
+        "report.col_kind": "Kind",
+        "report.col_path": "Path",
+        "report.col_size": "Size, bytes",
+        "report.kind_file": "File",
+        "report.kind_folder": "Folder",
+        "report.truncated": "List truncated: first {} rows shown",
+        "report.filter_csv": "CSV table",
+        "report.filter_json": "JSON",
+
+        # ------------------------------------------------------- applications
+        "apps.title": "Applications",
+        "apps.search": "Search an application…",
+        "apps.show_missing": "Show undetected",
+        "apps.control": "Control",
+        "apps.rules": "{} rules",
+        "apps.reg_items": "{} registry entries",
+        "apps.reg_items_short": "+{} registry",
+        "apps.no_safe_rules": "protected paths only",
+        "apps.not_found": "not found",
+        "apps.danger_tag": "registry",
+        "apps.empty": "The list is empty: no rules were found.\n"
+                      "Put winapp2.ini next to the program\n"
+                      "or pick a file with the button on the right.",
+        "apps.filter_empty": "Nothing matches the filter.",
+        "apps.show_more": "Show {} more…",
+        "apps.selected": "Applications selected: {}",
+        "apps.found": "Found: {}",
+        "apps.total_zero": "Found: 0 B",
+        "apps.source_ini": "Rules file: {}",
+        "apps.source_builtin": "winapp2.ini not found — built-in rules only.",
+        "apps.source_bundled": "Built-in database: {sections} sections, "
+                               "version {version}",
+        "apps.update_rules": "⬆ Update",
+        "apps.use_bundled": "↺ Built-in",
+        "apps.rules_updating": "Updating the rules database…",
+        "apps.rules_update_title": "Rules database",
+        "apps.rules_updated": "Database updated: {sections} sections, "
+                              "version {version}.\n"
+                              "Unsafe sections dropped: {dropped}.",
+        "apps.rules_updated_log": "Rules database updated: version {version}, "
+                                  "unsafe dropped {dropped}.",
+        "apps.rules_update_failed": "Could not update the database: {}",
+        "apps.rules_bundled_on": "Built-in rules database enabled: "
+                                 "{sections} sections.",
+        "apps.bundled_missing": "The built-in database is missing in this build.",
+        "apps.skipped": "Unsafe rules skipped: {}",
+        "apps.reg_skipped": "RegKey rules dropped while parsing: {} (malformed or over the limit)",
+        "apps.pick_ini": "Choose .ini",
+        "apps.reload": "Reload list",
+        "apps.import_package": "📦 Import",
+        "apps.scan_package": "🔎 Check",
+        "apps.import_title": "Import rules from a package",
+        "apps.scan_title": "Check a rules package",
+        "apps.package_filter": "Rules package (*.zip, *.ini)",
+        "apps.package_working": "Reading rules package: {}",
+        "apps.package_report_title": "Package check",
+        "apps.package_report": "Files: {files}\nSections: {sections}\n"
+                               "Safe: {safe}\nDropped: {dropped}",
+        "apps.package_reasons": "Reasons: Warning= — {warning}, "
+                                "passwords/autofill — {credentials}, "
+                                "unsafe paths — {unsafe_path}, "
+                                "empty — {empty}",
+        "apps.package_dropped_list": "Dropped, for example: {}",
+        "apps.package_scan_done": "Package check: {safe} safe sections, "
+                                  "{dropped} dropped.",
+        "apps.package_imported_title": "Rules added",
+        "apps.package_imported": "Sections added: {added}\n"
+                                 "Already present: {existing}\n"
+                                 "Unsafe dropped: {dropped}\n"
+                                 "File: {path}",
+        "apps.package_imported_log": "Rules import: added {added}, already "
+                                     "present {existing}, unsafe dropped "
+                                     "{dropped}.",
+        "apps.package_nothing": "No new safe sections: everything is already "
+                                "in the library or the package is empty.",
+        "apps.package_no_safe": "The package has no safe sections: {dropped} "
+                                "dropped. Nothing was added.",
+        "apps.package_error_title": "Rules package",
+        "apps.package_err.unsupported": "This is not a rules package. Use a "
+                                        ".zip, .ini or a folder with .ini.",
+        "apps.package_err.empty": "The package contains no .ini rules.",
+        "apps.package_err.bad_file": "No rules sections found in the package.",
+        "apps.package_err.too_big": "The package is too large — import "
+                                    "cancelled.",
+        "apps.package_err.zip": "The archive is damaged or not a zip.",
+        "apps.package_err.read": "Could not read the package file.",
+        "apps.package_err.write": "Could not write the rules library.",
+        "apps.package_err.missing": "File or folder not found.",
+        "apps.package_err.unknown": "Could not parse the rules package.",
+        "apps.select_detected": "Select detected",
+        "apps.select_safe": "All safe",
+        "apps.select_all": "Select all",
+        "apps.clear_all": "Clear all",
+        "apps.actions_hint": "“Analyze” and “Clean” in the bottom bar work\n"
+                             "with the checked applications. “Safe only” keeps\n"
+                             "all available rules except personal data checked.",
+        "apps.ini_loaded": "Rules file loaded: {}",
+        "apps.ini_empty": "No cleanup rules in the file: {}",
+        "apps.ini_bad_title": "Rules file",
+        "apps.scan_hint": "Run “Analyze” first to see the size.",
 
         # --------------------------------------------- component store
         "winsxs.title": "Component store (WinSxS)",
@@ -930,6 +1387,21 @@ STRINGS = {
                           "Without them they are skipped safely.",
         "btn.apply": "⚙  Apply selected",
         "btn.restore_point": "🛡  Restore point",
+        "btn.backup": "💾  Backup",
+        "browser.menu": "🌐  Browsers",
+        "browser.title": "Browsers",
+        "browser.private": "🕶  Private window",
+        "browser.cache_only": "🧹  Clean cache only",
+        "browser.note": "Cookies, history and passwords are kept",
+        "browser.none": "No browsers found",
+        "browser.opened": "Private window opened: {}",
+        "browser.open_failed": "Could not open the browser: it was not found "
+                               "or failed to start.",
+        "browser.cache_only_title": "Cache only",
+        "browser.cache_only_done": "Cache-only mode enabled for browsers "
+                                   "(selected: {n}). Cookies, history, forms "
+                                   "and passwords are kept — press Clean.",
+        "browser.cache_only_status": "Browsers: cache only",
         "btn.mark_safe": "Mark safe defaults",
         "opt.running": "Optimizing Windows…",
         "opt.restore_running": "Creating restore point…",
@@ -1037,6 +1509,17 @@ STRINGS = {
         "diag.cause_background": "Background apps are allowed",
         "diag.cause_power": "Power plan: {plan}",
         "diag.cause_visualfx": "Visual effects are maxed out",
+        "diag.cause_junk": "{size} of junk ({count} files) can be freed",
+        "diag.junk_hint": "What can be freed:",
+        "diag.junk_top": "Largest: {place} — {size}",
+        "diag.junk_action": "Find and select",
+        "diag.junk_busy": "Wait for the current operation to finish first.",
+        "diag.junk_busy_title": "Operation in progress",
+        "diag.junk_place_temp": "temporary files",
+        "diag.junk_place_update": "update cache",
+        "diag.junk_place_prefetch": "Prefetch",
+        "diag.junk_place_dumps": "crash dumps",
+        "diag.junk_place_recycle": "Recycle Bin",
         "diag.plan_high": "high performance",
         "diag.plan_balanced": "balanced",
         "diag.plan_saver": "power saver",
@@ -1045,19 +1528,28 @@ STRINGS = {
         # ---------------------------------------------------------- журнал
         "log.title": "📋  Operations log",
         "status.ready": "Ready",
+        "status.rules_package": "Reading rules package…",
         "status.done": "Done",
         "status.stopping": "Stopping…",
         "status.scanning": "Scanning…",
         "status.cleaning": "Cleaning…",
         "status.opt_done": "Optimization finished",
         "status.restore_done": "Restore point created",
+        "status.backup_running": "Creating backup…",
+        "status.backup_done": "Backup created",
+        "status.error": "Error",
 
         # --------------------------------------------------------- диалоги
         "dlg.ok": "Done",
         "dlg.error": "Error",
         "dlg.optimization": "Optimization",
         "dlg.restore_done": "Restore point",
+        "dlg.backup_title": "Swept backup",
+        "dlg.backup_done": "Backup saved:\n{}\n\nSettings: {}\nRegistry entries: {}",
         "dlg.confirm": "Confirm",
+        "dlg.library_title": "Library updated",
+        "dlg.library_restart": "The rule database was updated: {0} sections.\n\n"
+                               "Restart the program to apply the new rules in full?",
         "dlg.no_admin_title": "Administrator rights required",
         "dlg.no_admin_text": "The program is running without administrator rights.\n\n"
                              "Some system files (C:\\Windows\\Temp, update cache) will be "
@@ -1078,6 +1570,13 @@ STRINGS = {
                                     "cookies may be locked by the running processes, so the "
                                     "cleanup will skip or fail to delete some files.\n\n"
                                     "Close the browsers before cleaning?",
+        "dlg.browser_running_scan_text": "Browsers are running: {}.\n\nTheir cache, history "
+                                    "and cookies may be locked by those processes, so "
+                                    "the analysis may be incomplete.\n\n"
+                                    "Close the browsers before analysis?",
+        "dlg.recycle_title": "Empty the Recycle Bin",
+        "dlg.recycle_text": "The Recycle Bin holds {} items ({}).\n\nThese files will "
+                            "be deleted PERMANENTLY. Empty it now?",
         "dlg.pkg_select_title": "Select package",
         "dlg.pkg_select_text": "Enter a number from the results list or a package ID.",
         "dlg.close_title": "Operation in progress",
@@ -1126,6 +1625,7 @@ STRINGS = {
         "log.elevate_failed": "[!] The request to restart with rights was sent, but the "
                               "new copy never appeared. Continuing in this window "
                               "without them.",
+        "log.restart_failed": "Restart failed: ",
         "log.stop_requested": "[!] Stop requested…",
         "log.scan_header": "========== SCANNING ==========",
         "log.clean_header": "========== CLEANUP ({}) ==========",
@@ -1139,15 +1639,32 @@ STRINGS = {
         "log.browsers_closed": "  ✔ Browsers closed: {}.",
         "log.browsers_close_failed": "  ⚠ Could not close the browsers: {} — cleanup will "
                                      "continue without closing them.",
+        "log.browsers_skipped": "  ⚠ Browsers left open: {} — their rules were skipped.",
+        "log.recycle_cancelled": "  ⚠ Recycle Bin skipped: emptying was not confirmed.",
         "log.analysis_status": "Analysis finished: {}",
         "log.analysis_text": "Analysis finished.\n\nFound: {}\nSize: {}",
         "log.clean_result": "{}\n"
-                            "  Objects deleted: {}\n"
-                            "  Skipped: {}\n"
-                            "  Access errors: {}\n"
+                            "  Files deleted: {}\n"
+                            "  Files skipped: {}\n"
+                            "  Delete errors: {}\n"
                             "  Freed: {}",
+        "log.recycle_result": "  Recycle Bin: objects emptied — {}",
+        "log.recycle_result_sim": "  Recycle Bin: objects to empty — {}",
+        "log.reg_result": "  Registry entries: removed {}, skipped {}, errors {}",
+        "log.clean_denied": "  ⛔ Access denied for {} items — they stay in the "
+                            "list. Run the program as administrator or check "
+                            "file ownership.",
+        "log.clean_denied_admin": "  ⛔ Access denied for {} items — they stay "
+                                  "in the list. Administrator rights are already "
+                                  "active: check file ownership "
+                                  "(SYSTEM/TrustedInstaller) and separate "
+                                  "permissions such as the Security event log.",
         "log.clean_done": "CLEANUP FINISHED",
         "log.sim_done": "SIMULATION (no files were deleted)",
+        "log.clean_stopped": "CLEANUP STOPPED BY THE USER — some objects may "
+                             "remain.",
+        "log.scan_stopped": "Analysis stopped. Found: {} objects, {}.",
+        "status.stopped": "Stopped",
         "log.finished_error": "Finished with errors",
         "log.error_text": "An error occurred:\n{}",
         "log.search_done": "Search finished",
@@ -1177,10 +1694,14 @@ STRINGS = {
                           "  Errors: {}",
         "log.opt_detail": "  • {} — {}",
         "log.diag_marked": "  ✔ audit: items ticked — {}",
+        "log.junk_jump": "  ✔ cleanup view: categories ticked — {}",
         "log.diag_report": "  • system audit: {}/100 — causes: {}",
         "log.restore_ok": "  ✔ system restore point created",
         "log.restore_fail": "  ⚠ failed to create restore point: {}",
         "log.restore_no_admin": "  ⚠ administrator rights required — restore point not created",
+        "log.backup_start": "Creating backup of settings, rules and registry…",
+        "log.backup_ok": "  ✔ backup created: {} (settings: {}, registry entries: {})",
+        "log.backup_fail": "  ⛔ failed to create backup: {}",
         "msg.install_done": "Installation finished.",
         "msg.install_error": "Installation failed.",
         "msg.upgrade_done": "Upgrade finished.",
@@ -1191,18 +1712,48 @@ STRINGS = {
 
         # ------------------------------------------- сообщения ядра (core)
         "core.recycle_stat": "[Recycle Bin] items: {}, size: {}",
+        "core.reg_found": "[Registry] entries found: {}",
+        "core.reg_summary": "[Registry] removed: {}, skipped: {}, errors: {}, backup: {}",
+        "reg.reason.bad_rule": "bad rule",
+        "reg.reason.root_unsupported": "root {} is not supported",
+        "reg.reason.root_unknown": "unknown registry root {}",
+        "reg.reason.admin": "administrator rights required ({})",
+        "reg.reason.hku_sid": "HKU needs a SID subkey and a path below it",
+        "reg.reason.protected": "protected branch",
+        "reg.reason.protected_system": "protected Windows branch",
+        "reg.reason.swept": "Swept settings",
+        "reg.reason.swept_parent": "parent of Swept settings",
+        "reg.reason.protected_parent": "parent of a protected branch",
+        "reg.reason.too_shallow": "path is too shallow",
+        "reg.reason.not_windows": "not Windows",
         "core.no_folder": "[skip] no such folder: {}",
         "core.root_unsafe": "[skip] unsafe path: {}",
         "core.root_reparse": "[skip] path is a link (junction/symlink): {}",
         "core.root_personal": "[skip] path leads to a personal user folder: {}",
         "core.scanning": "Scanning: {} ({}/{})",
         "core.cleaning": "Cleaning: {} ({}/{})",
-        "core.sim_prefix": "  ◦ (simulation) ",
-        "core.protected": "  ⛔ protected, skipped: {}",
-        "core.busy": "  ⚠ busy/no access: {}",
-        "core.sim_recycle": "  ◦ (simulation) emptying the Recycle Bin",
-        "core.recycle_ok": "  ✔ Recycle Bin emptied",
-        "core.recycle_fail": "  ⚠ could not empty the Recycle Bin",
+        "core.log_section": "═══ {} ═══",
+        "core.log_removed": "removed: {}",
+        "core.log_simulated": "(simulation) {}",
+        "core.protected": "protected, skipped: {}",
+        "core.busy": "busy/no access: {}",
+        "core.evtx_cleared": "event log cleared: {}",
+        "core.evtx_denied": "event log is protected: {} — administrator "
+                            "rights required",
+        "core.evtx_security": "security log is protected: {} — the "
+                              "\"Manage auditing and security log\" privilege "
+                              "is required",
+        "core.evtx_skip": "event log is held by the event log service: "
+                          "{} — skipped",
+        "core.denied": "access denied: {} — administrator rights or "
+                       "file ownership required",
+        "core.credential": "credentials are never deleted: {} — passwords, "
+                           "keys and autofill stay in place",
+        "core.denied_more": "…and {} more files without access "
+                            "({} total) — run the program as administrator",
+        "core.sim_recycle": "(simulation) emptying the Recycle Bin",
+        "core.recycle_ok": "Recycle Bin emptied",
+        "core.recycle_fail": "could not empty the Recycle Bin",
 
         # -------------------------------------- сообщения оптимизации (opt)
         "opt.admin_required": "administrator rights required",
@@ -1210,6 +1761,9 @@ STRINGS = {
         "opt.key_protected": "Windows protects this registry value — it cannot be changed",
         "opt.power_list_fail": "could not read the power scheme list",
         "opt.not_windows": "[!] The optimization module only works on Windows.",
+        "opt.need_build": "requires Windows 11 25H2/26H2 (build {} or later)",
+        "opt.need_build_max": "requires build {} or earlier",
+        "opt.reserved_storage_unknown": "could not determine the reserved storage state",
         "opt.items_count": "Optimization: {} items",
         "opt.live_title": "Progress",
         "opt.badge_admin": " · admin",
@@ -1273,6 +1827,45 @@ def pick(ru_text: str, en_text: str = "") -> str:
     if LANG == "en" and en_text:
         return en_text
     return ru_text
+
+
+# Точные причины отказа cleaner_registry.allowed() -> ключ перевода.
+_REG_REASONS = {
+    "bad rule": "reg.reason.bad_rule",
+    "HKU needs a SID subkey and a path below it": "reg.reason.hku_sid",
+    "protected branch": "reg.reason.protected",
+    "protected system branch": "reg.reason.protected_system",
+    "Swept settings": "reg.reason.swept",
+    "parent of Swept settings": "reg.reason.swept_parent",
+    "parent of a protected branch": "reg.reason.protected_parent",
+    "path is too shallow": "reg.reason.too_shallow",
+    "not Windows": "reg.reason.not_windows",
+}
+
+
+def reg_reason(reason: str) -> str:
+    """
+    Переводит причину отказа cleaner_registry.allowed() на текущий язык.
+
+    cleaner_registry намеренно не зависит от i18n: его причины — технические
+    строки, по которым принимается решение. Но в журнал они попадали как
+    есть, и без прав администратора пользователь видел посреди русского
+    текста «HKLM needs administrator rights». Переводятся здесь, у места
+    вывода. Неизвестная причина (например, текст ошибки Windows из _open)
+    возвращается без изменений — врать про неё хуже, чем показать как есть.
+    """
+    if not isinstance(reason, str) or not reason:
+        return reason or ""
+    key = _REG_REASONS.get(reason)
+    if key:
+        return t(key)
+    if reason.endswith(" needs administrator rights"):
+        return t("reg.reason.admin", reason.split(" ")[0])
+    if reason.startswith("root ") and reason.endswith(" is not supported"):
+        return t("reg.reason.root_unsupported", reason[5:-17].strip())
+    if reason.startswith("unknown registry root "):
+        return t("reg.reason.root_unknown", reason[22:].strip())
+    return reason
 
 
 def fld(item: dict, field: str) -> str:
