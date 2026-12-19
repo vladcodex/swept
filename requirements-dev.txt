@@ -1,12 +1,12 @@
-# Зависимости для разработки и CI. В сборку не попадают.
+# Development and CI dependencies. Not shipped in the build.
 -r requirements.txt
 
-# Линтер с правилами безопасности (flake8-bandit: S*).
+# Linter with security rules (flake8-bandit: S*).
 ruff>=0.6
 
-# Тесты.
+# Tests.
 pytest>=8.0
 
-# Статический анализ безопасности и известные CVE в зависимостях.
+# Static security analysis and known vulnerabilities in dependencies.
 bandit>=1.7
 pip-audit>=2.7

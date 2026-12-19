@@ -1,15 +1,15 @@
-# Прямые зависимости сборки. Версии зафиксированы: с ними собран и подписан
-# текущий релиз, и именно они проверены тестами.
+# Direct build dependencies. Versions are pinned: the current release was
+# built, signed and tested with exactly these packages.
 #
-# Почему "==", а не ">=": с диапазонами две сборки в разные месяцы дают разные
-# бинарники, а компрометация любого транзитивного пакета (у requests их четыре)
-# попадает в подписанный exe. Обновление версии — отдельный коммит с прогоном
-# тестов, проверкой bandit/pip-audit и пересборкой.
+# Why "==" and not ">=": with ranges, two builds made months apart produce
+# different binaries, and a compromised transitive package (requests has four)
+# ends up inside a signed exe. Upgrading is a separate commit with a test run,
+# bandit/pip-audit and a rebuild.
 #
-# Для полностью воспроизводимой установки используйте lock с хешами:
+# For a fully reproducible install use the hash-pinned lock:
 #   pip install -r requirements.lock --require-hashes --only-binary :all:
-# requirements.lock сгенерирован из PyPI для этих же версий и содержит
-# SHA-256 всех wheel-файлов (включая транзитивные зависимости).
+# requirements.lock was generated from PyPI for these versions and contains
+# SHA-256 of every wheel, including transitive dependencies.
 customtkinter==6.0.0
 requests==2.34.2
 pywin32==312
