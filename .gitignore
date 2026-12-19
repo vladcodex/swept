@@ -7,6 +7,7 @@ __pycache__/
 # Tool caches
 .ruff_cache/
 .pytest_cache/
+.pytest-tmp/
 
 # Build artifacts
 .build/
