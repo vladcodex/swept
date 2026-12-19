@@ -158,7 +158,7 @@ sign.ps1            :: the installer
 
 ## Command line
 
-The three modules also work on their own — handy for scripts and scheduled tasks.
+The three modules also work on their own — handy for scripts and automation.
 
 ```bat
 :: scan only, nothing is deleted
@@ -192,7 +192,7 @@ python cleaner_core.py --clean --only temp_user,recycle --yes --report report.ht
 python cleaner_core.py --scan --quiet
 ```
 
-Exit codes are part of the contract, so a scheduled task can tell "nothing to do" from "some files
+Exit codes are part of the contract, so an automation script can tell "nothing to do" from "some files
 could not be deleted":
 
 | Code | Meaning |

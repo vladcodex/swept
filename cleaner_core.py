@@ -838,48 +838,6 @@ def _safe_getsize(path: str) -> int:
         return 0
 
 
-# --- Расписание: общая проверка значений -----------------------------------
-# Час, минута и день недели хранятся в HKCU\Software\Swept, то есть записать
-# их может любой процесс пользователя без прав администратора. Дальше они
-# попадают в текст PowerShell-скрипта (Register-ScheduledTask), поэтому
-# принимать их можно ТОЛЬКО как числа: строка вида '23" ; Start-Process ...'
-# рвала строку скрипта и выполнялась в процессе с правами администратора.
-DEFAULT_SCHEDULE_HOUR = 3
-DEFAULT_SCHEDULE_MINUTE = 0
-DEFAULT_SCHEDULE_WEEKDAY = 6      # суббота
-
-
-def schedule_time(hour, minute) -> tuple:
-    """Час и минута расписания как int в допустимых диапазонах.
-
-    Всё, что не является числом 0..23 / 0..59 (включая мусор из реестра),
-    заменяется значением по умолчанию. Возвращаются именно int: подставить
-    их в скрипт или в datetime можно только как число.
-    """
-    try:
-        hours = int(str(hour).strip())
-    except (TypeError, ValueError):
-        hours = DEFAULT_SCHEDULE_HOUR
-    try:
-        minutes = int(str(minute).strip())
-    except (TypeError, ValueError):
-        minutes = DEFAULT_SCHEDULE_MINUTE
-    if not 0 <= hours <= 23:
-        hours = DEFAULT_SCHEDULE_HOUR
-    if not 0 <= minutes <= 59:
-        minutes = DEFAULT_SCHEDULE_MINUTE
-    return hours, minutes
-
-
-def schedule_weekday(value) -> int:
-    """День недели 0..6 (0 — понедельник). Некорректное значение → суббота."""
-    try:
-        day = int(str(value).strip())
-    except (TypeError, ValueError):
-        return DEFAULT_SCHEDULE_WEEKDAY
-    return day if 0 <= day <= 6 else DEFAULT_SCHEDULE_WEEKDAY
-
-
 # Атрибут Windows "точка повторной обработки" (симлинк, junction, mount point).
 FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 

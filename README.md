@@ -27,9 +27,7 @@ Free and open source, with a dark interface available in **two languages — Eng
 - ↩ **Roll back** — every value Swept changes is journalled with its previous state *before* the
   write, so a tweak can be undone on its own instead of rolling the whole machine back; the same
   window lists Windows restore points and can restore to one.
-- ⏰ **Schedule** — quiet automatic cleanup: daily or weekly at a chosen time, dry run first,
-  a restore point before deletion, and an optional Windows Task Scheduler task that runs Swept
-  in the background even when the app is closed.
+
 
 It also lives in the notification area: the tray icon shows the free space on the system drive and
 offers "open", "clean `%TEMP%` and the Recycle Bin" and "quit", while a second launch of the program
@@ -62,15 +60,15 @@ switch between them at any time.*
 ## About Swept
 
 **Swept is a single-window maintenance toolkit for Windows 10/11.** Instead of five separate
-utilities — a cleaner, a downloader, a tweaker, a scheduler and a log viewer — you get one
-portable program with five tabs:
+utilities — a cleaner, a downloader, a tweaker and a log viewer — you get one
+portable program with four tabs:
 
 | Tab | What it is for |
 |---|---|
 | **🧹 Cleanup** | Frees disk space. The category list is built from `winapp2.ini`, so it follows the rule file the community maintains: about a hundred categories on a typical PC — Windows logs and event logs, update leftovers, browser caches, launcher junk — checked by default except the ones that touch passwords, autofill, bookmarks or history. Always analyzes before deleting. Also checks and cleans the WinSxS component store with the official DISM commands. |
 | **📦 Install** | A curated catalog of 24 popular programs plus 12 Visual C++ Redistributable packages, fetched from the vendors' own CDNs and verified by signature or pinned hash before anything runs. |
 | **⚡ Optimize** | 19 safe Windows tweaks (telemetry, power plan, background apps, Game DVR, debloat, plus Windows 11 25H2/26H2 policies: AI off, Paint AI, ads, web-free search, Start widgets, Delivery Optimization, reserved storage) applied after a restore point where System Protection is on, plus a "why is it slow" audit that names the causes with real numbers and measures the effect. Every change is journalled before it is made, so any item can be undone on its own (`↩`), and the same rollback window lists the Windows restore points. |
-| **⏰ Schedule** | Quiet automatic cleanup: daily or weekly, dry run first, restore point before deletion where System Protection is on, optionally driven by a Windows Task Scheduler task that runs Swept headless in the background. |
+
 | **📋 Log** | The full history of every deleted file and changed setting, with reasons for everything that was skipped. |
 
 It also lives in the notification area (free space in the tooltip, quick `%TEMP%` + Recycle Bin
@@ -87,12 +85,10 @@ open instead of running a second copy.
   reported instead of failing silently.
 - **Settings live in the registry** (`HKCU\Software\Swept`), with a JSON file as a fallback on
   locked-down systems.
-- The scheduled task runs the same executable in a **headless mode** (`Swept.exe --silent-clean`)
-  that performs the whole pipeline — restore point, dry run, cleanup — and writes
-  `swept_silent_clean.log` next to the binary.
+
 - **A command line that a script can read**: the core module prints JSON on request, writes a report
-  (`.json`, `.html` or `.txt` by extension) and returns documented exit codes, so a scheduled task
-  can tell "nothing to do" from "some files were refused". See [BUILDING.md](BUILDING.md#command-line).
+  (`.json`, `.html` or `.txt` by extension) and returns documented exit codes, so an automation
+  script can tell "nothing to do" from "some files were refused". See [BUILDING.md](BUILDING.md#command-line).
 
 **Privacy:** no telemetry, no analytics, no bundled offers, no background services. The only
 network access is what you start yourself — the HTTPS download from the Install tab, and the update
@@ -201,8 +197,7 @@ block with its heading appears only once there is at least one row. When rules e
 them is installed here, the **Show undetected** switch stays available, because that is the only
 way to reveal them.
 
-The built-in 22 categories still exist in the engine and remain what the **Schedule** tab and the
-headless `--silent-clean` run use.
+The built-in 22 categories still exist in the engine and are used by the Cleanup tab.
 
 **winapp2.ini support.** The de-facto standard file of community cleanup rules is picked up
 automatically — put `winapp2.ini` next to the executable, in `%LOCALAPPDATA%\Swept\`,
@@ -328,18 +323,7 @@ says so instead of showing an empty list as if there were no points. Values that
 before the change (for example a key protected by the system) are marked as unrestorable rather than
 being guessed at, and settings removed by the debloat step are honestly listed as not reversible.
 
-### ⏰ Schedule
 
-Quiet automatic cleanup with no user interaction:
-
-- **Daily or weekly**, at a chosen time (and weekday) — over only the categories you tick.
-- **Dry run first.** The scheduled run starts in simulation mode, logs what it would delete,
-  and only then performs the real cleanup.
-- **Restore point** is created before anything is deleted — the same safety net as Optimize.
-- Two ways to run it: an in-app timer while Swept is open, or a **Windows Task Scheduler task**
-  registered right from the tab (`schtasks`, administrator rights) that launches Swept headless
-  in the background — no window, no interaction. The task is removed from the same tab.
-- **Run now** lets you test the whole pipeline manually before trusting it to the schedule.
 
 ---
 
@@ -374,7 +358,7 @@ Swept is built around the assumption that a cleaner must never be able to eat yo
 9. **No shell string ever reaches the OS.** Every external command is an argument vector with
    `shell=False`: the path and each switch are separate list elements, and the switches come from a
    hardcoded catalog rather than from anything typed by the user. There is no `os.system` and no
-   `shell=True` anywhere in the program — the scheduled-task helper included.
+   `shell=True` anywhere in the program.
 10. **Downloaded files are not trusted until they prove themselves.** See the two checks above. The
     handle is opened with `FILE_SHARE_READ` and held across verification and launch, and the hash is
     recomputed from disk under that lock, so the binary cannot be swapped in between (TOCTOU).
@@ -456,7 +440,7 @@ follows you rather than the folder.
   two it is instead of displaying an empty list.
 - The tray icon depends on Explorer: if the shell is replaced or the notification area is disabled
   by policy, Swept works exactly as before, just without the icon.
-- A restore point is **attempted** before the tweaks and before scheduled deletion, but a failed
+- A restore point is **attempted** before the tweaks, but a failed
   attempt does not stop the run. Where System Protection is turned off for the system drive,
   `Checkpoint-Computer` refuses, Swept writes the reason to the log and carries on. If you depend on
   restore points, check that System Protection is enabled before using the Optimize tab.

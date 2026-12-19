@@ -17,7 +17,7 @@ python -m pytest
 python -m ruff check .
 ```
 
-503 tests pass in about sixteen seconds; one test skips on the development machine because
+475 tests pass in about fifteen seconds; one test skips on the development machine because
 its sandbox intercepts `os.rmdir` and moves directories to the Recycle Bin instead of removing
 them (the test probes for that and skips; CI runs it normally). CI runs the same suite (plus
 `bandit -ll` and `pip-audit -r requirements.txt`) on `windows-latest` with Python 3.12 and 3.13
@@ -47,7 +47,6 @@ on every push and pull request (`.github/workflows/tests.yml`).
 | Security audit 2026-12-19 | `tests/test_security_audit_fixes.py` | One regression class per finding: undo journal whitelist (H-1), backup hardlink/reparse and byte-exact rules copy (M-1), absolute `powercfg.exe` path (M-2), rules write-target allowlist (M-3), private directory owner/DACL checks (L-1), handle-based delete (L-2), rules SHA-256 pin |
 | Report export | `tests/test_report.py` | CSV/JSON shape, BOM for Excel, CRLF line endings, truncation marker, CSV formula-injection neutralisation, denied-hint texts, no temp files left |
 | System tool paths | `tests/test_diagnose.py` | `powershell.exe` and other stock tools resolve to an absolute path inside `System32` and never from `PATH` |
-| Schedule values | `tests/test_schedule.py` | Hour, minute and weekday from the registry must be integers in range; anything else falls back to defaults, so nothing injects into the generated PowerShell task script |
 | Journal encoding and storage | `tests/test_journal.py` | Bytes and multi-string values round-trip through JSON; a snapshot is written before the first change, a second run never overwrites it, broken JSON is treated as an empty journal, undo restores an old value or deletes a new one and leaves entries it could not restore, power GUIDs are pattern-checked and powercfg/DISM are never really called |
 | CLI contract | `tests/test_cli.py` | `--clean` without `--yes` cancels with exit code 4 on EOF, Ctrl-C, an empty answer or an explicit "no", and never starts cleaning; usage errors, version/list and a bad report directory are reported instead of raising |
 | Single instance | `tests/test_single_instance.py` | A named mutex is taken and released, a taken mutex returns immediately, a zero timeout checks once, and a bad name never raises |

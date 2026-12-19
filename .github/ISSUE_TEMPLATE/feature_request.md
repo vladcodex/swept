@@ -13,7 +13,7 @@ What problem does it solve for you? "It would be nice" is fine, but "I clean thi
 folder by hand every week" is what makes a feature actually get built.
 
 **Where it belongs**
-Which part of the program: Clean, Install, Optimize, Schedule, WinSxS, or the
+Which part of the program: Clean, Install, Optimize, WinSxS, or the
 window itself. If you are not sure, say so — that is my job, not yours.
 
 **Anything that already does this**
