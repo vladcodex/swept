@@ -27,6 +27,7 @@ import types
 import pytest
 
 import cleaner_core as core
+from conftest import make_junction
 
 
 def _winerror(code: int) -> OSError:
@@ -76,6 +77,14 @@ class TestIsReparsePoint:
         f = tmp_path / "plain.txt"
         f.write_text("x", encoding="utf-8")
         assert core.is_reparse_point(str(f)) is False
+
+    def test_real_junction_is_reparse(self, tmp_path):
+        target = tmp_path / "target"
+        target.mkdir()
+        link = tmp_path / "link"
+        if not make_junction(link, target):
+            pytest.skip("junction cannot be created in this environment")
+        assert core.is_reparse_point(str(link)) is True
 
 
 class TestSafeDeleteFileStatuses:

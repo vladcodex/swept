@@ -193,3 +193,61 @@ class TestCredentialFiles:
     @pytest.mark.parametrize("name", ["Cookies", "cache", "login_data.txt", ""])
     def test_not_credential(self, name):
         assert not core.is_credential_file(r"C:\Temp" + "\\" + name)
+
+
+class TestNorm:
+    """Нормализация пути, на которой держатся все остальные проверки."""
+
+    def test_empty_input_is_not_current_directory(self):
+        # os.path.abspath("") вернул бы CWD — пустой путь стал бы рабочей
+        # папкой программы и мог попасть в белый список.
+        assert core._norm("") == ""
+        assert core._norm(None) == ""
+
+    def test_lowercase_and_no_trailing_separator(self):
+        assert core._norm("C:\\Temp\\") == "c:\\temp"
+
+    def test_drive_root_keeps_separator(self):
+        assert core._norm("C:\\") == "c:\\"
+
+    def test_forward_slashes_become_backslashes(self):
+        assert core._norm("C:/Temp/Sub") == core._norm("C:\\Temp\\Sub")
+
+    def test_relative_path_becomes_absolute(self):
+        assert os.path.isabs(core._norm("somefile.tmp"))
+
+
+class TestAllowedExceptions:
+    """Кэши и логи внутри защищённых зон, которые чистить разрешено."""
+
+    def test_system32_logfiles_is_allowed(self, windir):
+        assert not core.is_protected(os.path.join(windir, "System32", "LogFiles", "CBS.log"))
+
+    def test_winevt_logs_are_allowed(self, windir):
+        assert not core.is_protected(
+            os.path.join(windir, "System32", "winevt", "Logs", "System.evtx"))
+
+    @pytest.fixture
+    def steam_root(self, tmp_path, monkeypatch):
+        root = tmp_path / "pf86" / "Steam"
+        root.mkdir(parents=True)
+        monkeypatch.setenv("ProgramFiles(x86)", str(root.parent))
+        core.reset_protection_cache()
+        return root
+
+    @pytest.mark.parametrize("sub", ["appcache", "cache", "logs", "tmp"])
+    def test_steam_cache_folders_are_allowed(self, steam_root, sub):
+        assert not core.is_protected(str(steam_root / sub / "x.dat"))
+
+    def test_steam_downloading_folder_is_allowed(self, steam_root):
+        assert not core.is_protected(
+            str(steam_root / "steamapps" / "downloading" / "1.part"))
+
+    def test_steam_game_saves_are_protected(self, steam_root):
+        # Соседняя папка внутри той же защищённой зоны — уже нельзя.
+        assert core.is_protected(
+            str(steam_root / "steamapps" / "common" / "Game" / "save.dat"))
+
+    def test_temporary_folder_is_not_protected(self):
+        assert not core.is_protected(
+            os.path.join(os.environ["TEMP"], "a.tmp"))

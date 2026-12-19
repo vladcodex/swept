@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 
 import cleaner_core as core
+from conftest import make_junction
 
 
 class TestInAllowed:
@@ -51,6 +52,18 @@ class TestInAllowed:
         monkeypatch.setattr(core, "_real_dir",
                             lambda _path: core._norm(r"C:\Windows\System32"))
         assert not core._in_allowed(str(target), allowed)
+
+    def test_real_junction_escape_blocked(self, allowed_dir, tmp_path):
+        # Настоящий junction внутри разрешённого каталога ведёт в другой
+        # каталог: файл по этому пути удалять нельзя.
+        allowed, root = allowed_dir
+        target = tmp_path / "elsewhere"
+        target.mkdir()
+        link = root / "link"
+        if not make_junction(link, target):
+            import pytest
+            pytest.skip("junction cannot be created in this environment")
+        assert not core._in_allowed(str(link / "a.txt"), allowed)
 
     def test_explicit_file_outside_personal_dirs(self, allowed_dir):
         allowed, _root = allowed_dir

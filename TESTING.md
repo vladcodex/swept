@@ -17,7 +17,7 @@ python -m pytest
 python -m ruff check .
 ```
 
-585 tests pass in about eighteen seconds; one test skips on the development machine because
+503 tests pass in about sixteen seconds; one test skips on the development machine because
 its sandbox intercepts `os.rmdir` and moves directories to the Recycle Bin instead of removing
 them (the test probes for that and skips; CI runs it normally). CI runs the same suite (plus
 `bandit -ll` and `pip-audit -r requirements.txt`) on `windows-latest` with Python 3.12 and 3.13
