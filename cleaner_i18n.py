@@ -88,9 +88,6 @@ STRINGS = {
         "settings.library_download": "Скачать библиотеку",
         "settings.library_downloading": "Скачиваю и сохраняю библиотеку…",
         "settings.library_saved": "Библиотека сохранена: {path}",
-        "settings.library_dir": "Папка для библиотеки",
-        "settings.library_dir_ph": "Пусто = %LOCALAPPDATA%\\Swept "
-                                   "(в портативной сборке — рядом с exe)",
         "settings.library_filtered": "Отброшено фильтром безопасности: {n} "
                                      "(разделы с Warning)",
         "settings.library_warning_filtered": "Отброшено фильтром безопасности: "
@@ -113,7 +110,6 @@ STRINGS = {
         "settings.library_err_size": "Файл подозрительно большой — скачивание отменено.",
         "settings.library_err_bad_file": "Скачанный файл не похож на базу winapp2.ini.",
         "settings.library_err_hash": "Файл не совпал с закреплённым SHA-256 — загрузка отменена.",
-        "settings.library_url_ph": "Адрес своего winapp2.ini (https, GitHub) — пусто = база сообщества",
         "settings.library_reload": "Перечитать файл с диска",
         "settings.library_reloading": "Перечитываю правила…",
         "settings.library_reloaded": "Файл правил перечитан: разделов {0}.",
@@ -918,9 +914,6 @@ STRINGS = {
         "settings.library_download": "Download library",
         "settings.library_downloading": "Downloading and saving the library…",
         "settings.library_saved": "Library saved to: {path}",
-        "settings.library_dir": "Save library to folder",
-        "settings.library_dir_ph": "Empty = %LOCALAPPDATA%\\Swept "
-                                   "(next to the exe in portable mode)",
         "settings.library_filtered": "Dropped by the safety filter: {n} "
                                      "(Warning sections)",
         "settings.library_warning_filtered": "Dropped by the safety filter: {n} "
@@ -943,7 +936,6 @@ STRINGS = {
         "settings.library_err_size": "The file is suspiciously large — download cancelled.",
         "settings.library_err_bad_file": "The downloaded file does not look like a winapp2.ini database.",
         "settings.library_err_hash": "The file does not match the pinned SHA-256 — download cancelled.",
-        "settings.library_url_ph": "Your winapp2.ini URL (https, GitHub) — empty = community database",
         "settings.library_reload": "Reload file from disk",
         "settings.library_reloading": "Reloading rules…",
         "settings.library_reloaded": "Rules file reloaded: {0} sections.",

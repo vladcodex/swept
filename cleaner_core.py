@@ -3078,7 +3078,13 @@ def clean_scan_result(result: dict, dry_run: bool = False, on_log=None,
     if stop_event is not None and stop_event.is_set():
         return stats
     if result.get("recycle"):
-        info = result.get("recycle") or {}
+        info = result.get("recycle")
+        # Результат скана мог прийти из кэша/журнала или быть собран другим
+        # кодом. Неверная форма не должна ронять очистку и тем более вызывать
+        # API опустошения Корзины — пропускаем эту часть с записью в лог.
+        if not isinstance(info, dict):
+            log.emit("recycle_fail")
+            return stats
         try:
             r_count = max(0, int(info.get("count") or 0))
             r_size = max(0, int(info.get("size") or 0))

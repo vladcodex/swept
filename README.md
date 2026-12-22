@@ -18,8 +18,8 @@ Free and open source, with a dark interface available in **two languages — Eng
 - 📦 **Install** — game launchers, browsers, chat apps, office, media, archivers and utilities
   (24 programs), fetched straight from the vendor's own HTTPS CDN, verified by signature or pinned
   hash, installed silently from an isolated folder.
-- ⚡ **Optimize** — 19 safe Windows tweaks (telemetry, power plan, background apps, Game DVR,
-  widgets, debloat, and official Windows 11 25H2/26H2 policies: AI off, Paint AI, ads, web-free
+- ⚡ **Optimize** — 18 safe Windows tweaks (telemetry, power plan, background apps, Game DVR,
+  widgets, debloat, and official Windows 11 25H2/26H2 policies: AI components, ads, web-free
   search, Start widgets, Delivery Optimization, reserved storage) applied after a system restore
   point where System Protection is enabled — if it is not, the log says why before anything is
   changed — plus a "why is it slow" audit that names the causes with real numbers and measures the
@@ -67,7 +67,7 @@ portable program with four tabs:
 |---|---|
 | **🧹 Cleanup** | Frees disk space. The category list is built from `winapp2.ini`, so it follows the rule file the community maintains: about a hundred categories on a typical PC — Windows logs and event logs, update leftovers, browser caches, launcher junk — checked by default except the ones that touch passwords, autofill, bookmarks or history. Always analyzes before deleting. Also checks and cleans the WinSxS component store with the official DISM commands. |
 | **📦 Install** | A curated catalog of 24 popular programs plus 12 Visual C++ Redistributable packages, fetched from the vendors' own CDNs and verified by signature or pinned hash before anything runs. |
-| **⚡ Optimize** | 19 safe Windows tweaks (telemetry, power plan, background apps, Game DVR, debloat, plus Windows 11 25H2/26H2 policies: AI off, Paint AI, ads, web-free search, Start widgets, Delivery Optimization, reserved storage) applied after a restore point where System Protection is on, plus a "why is it slow" audit that names the causes with real numbers and measures the effect. Every change is journalled before it is made, so any item can be undone on its own (`↩`), and the same rollback window lists the Windows restore points. |
+| **⚡ Optimize** | 18 safe Windows tweaks (telemetry, power plan, background apps, Game DVR, debloat, plus Windows 11 25H2/26H2 policies: AI components, ads, web-free search, Start widgets, Delivery Optimization, reserved storage) applied after a restore point where System Protection is on, plus a "why is it slow" audit that names the causes with real numbers and measures the effect. Every change is journalled before it is made, so any item can be undone on its own (`↩`), and the same rollback window lists the Windows restore points. |
 
 | **📋 Log** | The full history of every deleted file and changed setting, with reasons for everything that was skipped. |
 
@@ -280,11 +280,11 @@ Plus the **Visual C++ Redistributable** packages 2005–2022 (x64 and x86), inst
 
 ### ⚡ Optimize
 
-Nineteen safe tweaks in three groups:
+Eighteen safe tweaks in three groups:
 
 - **Basic settings** — telemetry, advertising ID and suggestions, high-performance power plan, hibernation, background apps, Game DVR, startup delay, visual effects.
 - **Full debloat** — built-in promo/game apps (Weather, News, Maps, Skype, Solitaire, Candy Crush…), taskbar widgets and Copilot, web search suggestions, Windows Error Reporting.
-- **Windows 11 25H2 / 26H2** (shown on build 26200 and newer) — Windows AI policies (Recall, Click to Do, Settings agent), Paint AI (Cocreator, Generative Fill, Image Creator), Microsoft ads and recommendations (Cloud Content), search without web, cloud, location and suggestions, Start without the Recommended section and with widgets off, Delivery Optimization without P2P sharing, and reserved storage freed with the official DISM command. Each item is a documented Microsoft policy (`WindowsAI`, `Paint`, `CloudContent`, `Windows Search`, `Explorer`, `Dsh`, `DeliveryOptimization`, `NewsAndInterests`) or a stock `powercfg`/DISM call, and every change is journalled for one-click undo like the rest.
+- **Windows 11 25H2 / 26H2** (shown on build 26200 and newer) — one checkbox for AI components (Recall, Click to Do, Settings agent, plus Paint's Cocreator, Generative Fill and Image Creator), Microsoft ads and recommendations (Cloud Content), search without web, cloud, location and suggestions, Start without the Recommended section and with widgets off, Delivery Optimization without P2P sharing, and reserved storage freed with the official DISM command. Each item is a documented Microsoft policy (`WindowsAI`, `Paint`, `CloudContent`, `Windows Search`, `Explorer`, `Dsh`, `DeliveryOptimization`, `NewsAndInterests`) or a stock `powercfg`/DISM call, and every change is journalled for one-click undo like the rest.
 
 Every item states what it changes and whether it needs administrator rights. While the run is
 going, the **Progress** panel marks each item live: `⏳` being applied now (with a "3 of 8" counter

@@ -556,29 +556,11 @@ class SettingsDialog(ctk.CTkToplevel):
             fg_color=COLOR_CARD, hover_color=COLOR_ACCENT,
             command=self._check_library_updates)
         self._lib_check.pack(anchor="w", padx=12, pady=(0, 8))
-        # Адрес источника: по умолчанию — база сообщества, но пользователь
-        # может указать ссылку на СВОЙ winapp2.ini (например, в личном
-        # GitHub-репозитории) и обновлять уже её. Поле сохраняется при каждом
-        # нажатии кнопок загрузки; пустое значение = источник по умолчанию.
-        self._rules_url_var = tk.StringVar(value=settings.get_rules_url())
-        self._rules_url_entry = ctk.CTkEntry(
-            lib_box, textvariable=self._rules_url_var, height=30,
-            placeholder_text=i18n.t("settings.library_url_ph"),
-            font=ctk.CTkFont(size=11))
-        self._rules_url_entry.pack(fill="x", padx=12, pady=(0, 6))
-        # Куда сохранять скачанный файл. Пусто = %LOCALAPPDATA%\Swept
-        # (в портативной сборке — рядом с exe). Папка запоминается вместе
-        # с адресом, поэтому после перезапуска база остаётся рабочей.
-        self._rules_dir_var = tk.StringVar(value=settings.get_rules_dir())
-        self._rules_dir_entry = ctk.CTkEntry(
-            lib_box, textvariable=self._rules_dir_var, height=30,
-            placeholder_text=i18n.t("settings.library_dir_ph"),
-            font=ctk.CTkFont(size=11))
-        self._rules_dir_entry.pack(fill="x", padx=12, pady=(0, 6))
         lib_buttons = ctk.CTkFrame(lib_box, fg_color="transparent")
         lib_buttons.pack(fill="x", padx=12, pady=(0, 6))
-        # «Скачать» — явное действие: файл пишется в выбранную папку, путь
-        # становится активным. «Обновить» — то же скачивание с проверкой
+        # «Скачать» — явное действие: файл пишется в сохранённую папку или
+        # в папку по умолчанию, путь становится активным. «Обновить» — то же
+        # скачивание с проверкой
         # версии в статусе. В сборку база не входит: сообщество распространяет
         # её по CC BY-SA 4.0, проект — по MIT; условия не смешиваем.
         self._lib_download = ctk.CTkButton(
@@ -834,14 +816,6 @@ class SettingsDialog(ctk.CTkToplevel):
             pass
         self.app._append_log(text)
 
-    def _save_library_source(self) -> None:
-        """Сохраняет адрес и папку до загрузки — ими пользуется воркер."""
-        try:
-            settings.set_rules_url(self._rules_url_var.get().strip())
-            settings.set_rules_dir(self._rules_dir_var.get().strip())
-        except Exception:
-            pass
-
     def _library_busy_ui(self, busy: bool) -> None:
         """Блокирует кнопки загрузки базы на время операции."""
         widgets = (getattr(self, "_lib_download", None),
@@ -858,7 +832,6 @@ class SettingsDialog(ctk.CTkToplevel):
         """Скачивает базу правил в фоновом потоке и обновляет окно."""
         if getattr(self, "_lib_busy", False):
             return
-        self._save_library_source()
         self._lib_busy = True
         self._library_busy_ui(True)
         self._lib_button.configure(text=i18n.t("settings.library_updating"))
@@ -878,7 +851,7 @@ class SettingsDialog(ctk.CTkToplevel):
         threading.Thread(target=work, daemon=True).start()
 
     def _download_library(self):
-        """Скачать базу в выбранную папку и запомнить её как рабочую.
+        """Скачать базу в папку по умолчанию или в уже сохранённую.
 
         В отличие от проверки версии, файл НЕ удаляется после загрузки:
         он остаётся на диске, путь пишется в Apps.IniPath, а версия и дата —
@@ -887,14 +860,12 @@ class SettingsDialog(ctk.CTkToplevel):
         """
         if getattr(self, "_lib_busy", False):
             return
-        self._save_library_source()
-        folder = self._rules_dir_var.get().strip()
+        folder = settings.get_rules_dir().strip()
         if folder:
             folder = os.path.abspath(
                 os.path.expanduser(os.path.expandvars(folder)))
             # Запоминаем развёрнутый абсолютный путь: после перезапуска
             # программа не будет зависеть от текущего каталога.
-            self._rules_dir_var.set(folder)
             settings.set_rules_dir(folder)
             dest = os.path.join(folder, apps_mod.WINAPP2_NAME)
         else:

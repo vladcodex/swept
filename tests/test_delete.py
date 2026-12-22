@@ -222,3 +222,16 @@ class TestCleanScanResultBadInput:
         assert stats == {"removed": 0, "skipped": 0, "errors": 0, "denied": 0,
                          "file_errors": 0, "freed": 0, "recycle_done": None,
                          "recycle_count": 0}
+
+    @pytest.mark.parametrize("bad", ["oops", 42, [1, 2]])
+    def test_bad_recycle_info_does_not_empty_bin(self, bad, allowed, monkeypatch):
+        def forbidden():
+            pytest.fail("real Recycle Bin must not be touched for bad input")
+
+        monkeypatch.setattr(core, "empty_recycle_bin", forbidden)
+        result = self._result([])
+        result["recycle"] = bad
+        stats = core.clean_scan_result(result, allowed=allowed)
+        assert stats["recycle_done"] is None
+        assert stats["recycle_count"] == 0
+        assert stats["freed"] == 0

@@ -17,8 +17,7 @@ import cleaner_i18n as i18n
 import cleaner_optimize as opt
 
 NEW_KEYS = [
-    "win11_ai_off",
-    "win11_paint_ai",
+    "win11_ai_components",
     "win11_consumer_ads",
     "win11_search_clean",
     "win11_start_widgets",
@@ -35,13 +34,11 @@ P_DSH = r"software\policies\microsoft\dsh"
 P_DO = r"software\policies\microsoft\windows\deliveryoptimization"
 
 EXPECTED_WRITES = {
-    "win11_ai_off": [
+    "win11_ai_components": [
         (P_AI, "DisableAIDataAnalysis", 1),
         (P_AI, "AllowRecallEnablement", 0),
         (P_AI, "DisableClickToDo", 1),
         (P_AI, "DisableSettingsAgent", 1),
-    ],
-    "win11_paint_ai": [
         (P_PAINT, "DisableCocreator", 1),
         (P_PAINT, "DisableGenerativeFill", 1),
         (P_PAINT, "DisableImageCreator", 1),
@@ -303,18 +300,15 @@ def test_undo_restores_old_values_and_deletes_new(env):
     env.reg.seed("HKLM", P_AI, "DisableClickToDo", 0, env.reg.REG_DWORD)
     env.reg.seed("HKLM", P_PAINT, "DisableCocreator", 0, env.reg.REG_DWORD)
 
-    keys = ["win11_ai_off", "win11_paint_ai"]
+    keys = ["win11_ai_components"]
     stats = opt.apply_optimizations(keys, create_restore_point=False)
     assert stats["done"] == keys
     assert env.reg.get("HKLM", P_AI, "DisableClickToDo") == 1
     assert env.reg.get("HKLM", P_PAINT, "DisableCocreator") == 1
-    assert opt.journal_has("win11_ai_off")
-    assert opt.journal_has("win11_paint_ai")
+    assert opt.journal_has("win11_ai_components")
 
-    restored, failed, error = opt.undo_optimization("win11_ai_off")
-    assert (restored, failed, error) == (4, 0, "")
-    restored, failed, error = opt.undo_optimization("win11_paint_ai")
-    assert (restored, failed, error) == (3, 0, "")
+    restored, failed, error = opt.undo_optimization("win11_ai_components")
+    assert (restored, failed, error) == (7, 0, "")
 
     assert env.reg.get("HKLM", P_AI, "DisableClickToDo") == 0
     assert env.reg.get("HKLM", P_PAINT, "DisableCocreator") == 0
@@ -325,6 +319,31 @@ def test_undo_restores_old_values_and_deletes_new(env):
         assert not env.reg.has("HKLM", P_PAINT, name)
 
     assert opt.journal_snapshot() == {}
+
+
+def test_old_ai_journal_keys_migrate_to_one_checkbox(env):
+    old_ai = {"kind": "reg", "hive": "HKLM", "path": P_AI,
+              "name": "DisableClickToDo", "exists": False, "value": 1,
+              "type": 4}
+    old_paint = {"kind": "reg", "hive": "HKLM", "path": P_PAINT,
+                 "name": "DisableCocreator", "exists": False, "value": 1,
+                 "type": 4}
+    env.settings.set(opt.JOURNAL_SETTING, json.dumps({
+        "win11_ai_off": [old_ai],
+        "win11_paint_ai": [old_paint],
+        "__meta__": {"win11_ai_off": "2026-12-20T10:00:00",
+                     "win11_paint_ai": "2026-12-20T10:01:00"},
+    }))
+
+    snapshot = opt.journal_snapshot()
+    assert set(snapshot) == {"win11_ai_components"}
+    assert snapshot["win11_ai_components"]["count"] == 2
+    assert snapshot["win11_ai_components"]["at"] == "2026-12-20T10:00:00"
+
+    migrated = json.loads(env.settings.get(opt.JOURNAL_SETTING))
+    assert migrated["win11_ai_components"] == [old_ai, old_paint]
+    assert "win11_ai_off" not in migrated
+    assert "win11_paint_ai" not in migrated
 
 
 # ---------------------------------------------------------------------------
@@ -438,6 +457,12 @@ def test_delivery_opt_writes_downloadmode_not_dodownloadmode(env):
 # ---------------------------------------------------------------------------
 # Метаданные и белый список отката
 # ---------------------------------------------------------------------------
+
+def test_ai_components_are_one_checkbox():
+    ai_items = [item for item in opt.OPTIMIZATIONS
+                if "ИИ" in item["title"] or "AI" in item["title_en"]]
+    assert [item["key"] for item in ai_items] == ["win11_ai_components"]
+
 
 def test_new_items_metadata():
     keys = [item["key"] for item in opt.OPTIMIZATIONS]

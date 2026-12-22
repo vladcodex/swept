@@ -152,6 +152,9 @@ def _denied_in_text(text: str) -> bool:
 # в портативной сборке) одной JSON-строкой: отдельный файл пришлось бы
 # чистить, переносить и объяснять пользователю.
 JOURNAL_SETTING = "TweakJournal"
+# Прежние два пункта с ИИ объединены в один. Старые снимки всё ещё нужно
+# уметь откатывать, поэтому при чтении журнала они переносятся под новый ключ.
+_AI_JOURNAL_ALIASES = ("win11_ai_off", "win11_paint_ai")
 # Потолок на количество записей: строка в реестре не должна расти бесконечно,
 # если человек жмёт «Применить» годами. При переполнении журнал обрезается
 # по самым старым пунктам.
@@ -368,7 +371,40 @@ def _journal_load() -> dict:
         data = json.loads(raw)
     except (ValueError, TypeError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    # Миграция журнала: снимки двух старых ИИ-пунктов переносятся в один.
+    meta = data.get("__meta__")
+    meta = meta if isinstance(meta, dict) else {}
+    merged, changed = [], False
+    for old in _AI_JOURNAL_ALIASES:
+        if old not in data:
+            continue
+        changed = True
+        entries = data.pop(old)
+        if isinstance(entries, list) and entries:
+            merged.extend(entries)
+            stamp = meta.pop(old, "")
+            if stamp:
+                meta.setdefault("win11_ai_components", stamp)
+    if merged:
+        existing = data.get("win11_ai_components")
+        existing = existing if isinstance(existing, list) else []
+        seen = {json.dumps(e, sort_keys=True, ensure_ascii=False)
+                for e in existing}
+        for entry in merged:
+            marker = json.dumps(entry, sort_keys=True, ensure_ascii=False)
+            if marker not in seen:
+                existing.append(entry)
+                seen.add(marker)
+        data["win11_ai_components"] = existing
+    if changed:
+        if meta:
+            data["__meta__"] = meta
+        else:
+            data.pop("__meta__", None)
+        _journal_save(data)
+    return data
 
 
 def _journal_save(data: dict) -> bool:
@@ -991,8 +1027,8 @@ def _opt_wer():
     ])
 
 
-def _opt_win11_ai_off():
-    """(admin) Windows 11 25H2+: отключить ИИ Windows (Recall, Click to Do, агент)."""
+def _opt_win11_ai_components():
+    """(admin) Windows 11 25H2+: отключить ИИ-компоненты Windows и Paint."""
     if not is_admin():
         return False, admin_required_message()
     return _write_many([
@@ -1004,14 +1040,6 @@ def _opt_win11_ai_off():
                            "DisableClickToDo", 1),
         lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_WINDOWS_AI,
                            "DisableSettingsAgent", 1),
-    ])
-
-
-def _opt_win11_paint_ai():
-    """(admin) Windows 11 25H2+: отключить ИИ-функции Paint."""
-    if not is_admin():
-        return False, admin_required_message()
-    return _write_many([
         lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_PAINT_POL,
                            "DisableCocreator", 1),
         lambda: _reg_write(winreg.HKEY_LOCAL_MACHINE, _HKLM_PAINT_POL,
@@ -1256,44 +1284,29 @@ OPTIMIZATIONS = [
     # официальные групповые политики / Policy CSP / DISM.
     # ------------------------------------------------------------------
     {
-        "key": "win11_ai_off",
+        "key": "win11_ai_components",
         "group": "win11_2526",
-        "title": "ИИ Windows: Recall, Click to Do, агент настроек",
-        "title_en": "Windows AI: Recall, Click to Do, Settings agent",
-        "desc": "Отключает снимки Recall (DisableAIDataAnalysis=1, "
-                "AllowRecallEnablement=0), Click to Do (DisableClickToDo=1) "
-                "и агентный поиск в Параметрах (DisableSettingsAgent=1) "
-                "официальными политиками WindowsAI. Windows 11 25H2/26H2 "
-                "(build 26200+), нужны права администратора; для полного "
-                "вступления в силу может потребоваться перезагрузка.",
-        "desc_en": "Turns off Recall snapshots (DisableAIDataAnalysis=1, "
-                   "AllowRecallEnablement=0), Click to Do (DisableClickToDo=1) "
-                   "and the Settings agent (DisableSettingsAgent=1) via "
-                   "official WindowsAI policies. Windows 11 25H2/26H2 "
-                   "(build 26200+), administrator rights required; a reboot "
-                   "may be needed for full effect.",
+        "title": "ИИ-компоненты: Recall, Click to Do, агент и Paint",
+        "title_en": "AI components: Recall, Click to Do, Settings agent and Paint",
+        "desc": "Отключает ИИ Windows (Recall: DisableAIDataAnalysis=1, "
+                "AllowRecallEnablement=0; Click to Do: DisableClickToDo=1; "
+                "агент в Параметрах: DisableSettingsAgent=1) и ИИ в Paint "
+                "(DisableCocreator=1, DisableGenerativeFill=1, "
+                "DisableImageCreator=1) официальными политиками WindowsAI "
+                "и Paint. Windows 11 25H2/26H2 (build 26200+), нужны права "
+                "администратора; для полного эффекта перезагрузите Windows "
+                "и перезапустите Paint.",
+        "desc_en": "Turns off Windows AI (Recall: DisableAIDataAnalysis=1, "
+                   "AllowRecallEnablement=0; Click to Do: DisableClickToDo=1; "
+                   "Settings agent: DisableSettingsAgent=1) and Paint AI "
+                   "(DisableCocreator=1, DisableGenerativeFill=1, "
+                   "DisableImageCreator=1) via official WindowsAI and Paint "
+                   "policies. Windows 11 25H2/26H2 (build 26200+), "
+                   "administrator rights required; reboot Windows and restart "
+                   "Paint for full effect.",
         "admin": True,
         "min_build": 26200,
-        "apply": _opt_win11_ai_off,
-    },
-    {
-        "key": "win11_paint_ai",
-        "group": "win11_2526",
-        "title": "ИИ в Paint: Cocreator, Generative Fill, Image Creator",
-        "title_en": "Paint AI: Cocreator, Generative Fill, Image Creator",
-        "desc": "Отключает ИИ-функции Paint (DisableCocreator=1, "
-                "DisableGenerativeFill=1, DisableImageCreator=1) официальными "
-                "политиками Paint (Policy CSP WindowsAI). Windows 11 "
-                "25H2/26H2 (build 26200+), нужны права администратора; "
-                "перезапустите Paint.",
-        "desc_en": "Turns off Paint AI features (DisableCocreator=1, "
-                   "DisableGenerativeFill=1, DisableImageCreator=1) via "
-                   "official Paint policies (Policy CSP WindowsAI). Windows 11 "
-                   "25H2/26H2 (build 26200+), administrator rights required; "
-                   "restart Paint.",
-        "admin": True,
-        "min_build": 26200,
-        "apply": _opt_win11_paint_ai,
+        "apply": _opt_win11_ai_components,
     },
     {
         "key": "win11_consumer_ads",

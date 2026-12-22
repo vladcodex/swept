@@ -17,7 +17,7 @@ python -m pytest
 python -m ruff check .
 ```
 
-475 tests pass in about fifteen seconds; one test skips on the development machine because
+482 tests pass in about fifteen seconds; one test skips on the development machine because
 its sandbox intercepts `os.rmdir` and moves directories to the Recycle Bin instead of removing
 them (the test probes for that and skips; CI runs it normally). CI runs the same suite (plus
 `bandit -ll` and `pip-audit -r requirements.txt`) on `windows-latest` with Python 3.12 and 3.13
@@ -34,12 +34,13 @@ on every push and pull request (`.github/workflows/tests.yml`).
 | Whitelist | `tests/test_whitelist.py` | A path enters the whitelist only through a directory the category produced, or through an explicit file job; `C:\Temp\a` is not inside `C:\Temp\ab`; ADS paths, NUL bytes and device prefixes are refused |
 | Junction escape | `tests/test_whitelist.py` | When the allowed directory resolves into `System32`, the delete path refuses the file even though the path looks like it sits inside an allowed folder |
 | Delete hot path | `tests/test_clean_opt.py` | Reparse detection from a single `lstat`, read-only files deleted without a redundant `chmod`, lazy retry on access denied, sharing-violation retries, missing-file statuses, dry run, the fast path for many allowed directories, and the string helpers behind the danger checks |
+| Batch cleanup bad input | `tests/test_delete.py` | Broken file entries and sizes are skipped; malformed Recycle Bin metadata is ignored without calling the OS API or crashing the whole cleanup |
 | Sandbox self-test | `tests/test_isolation.py` | Writing, deleting, replacing, `os.open` for write and network connections outside `tmp_path` raise before anything happens; writes inside `tmp_path` still work |
 | Settings | `tests/test_settings.py` | File storage, round trip, missing value, broken JSON, and atomic writes with no predictable temporary name |
 | Update check | `tests/test_update.py` | The version parser (a date in a release title is not a version), `is_newer`, the URL allowlist, and the contract that `check()` reports every failure as a status instead of raising |
 | Version single source | `tests/test_version.py` | `cleaner_version.py`, the GUI title, the update fallback and `installer/setup.iss` all agree on one version number |
 | Rollback journal | `tests/test_clean_opt.py`, `tests/test_optimize_2526.py`, `tests/test_security_audit_fixes.py` | A snapshot is taken *before* the write and holds the previous value; a second run never overwrites the original snapshot; undo restores an existing value, deletes one that did not exist, and refuses to guess; only whitelisted tweak targets and value types are accepted from the journal |
-| Windows 11 25H2/26H2 tweaks | `tests/test_optimize_2526.py` | The seven new policies (Windows AI, Paint AI, Cloud Content, search, Start/widgets, Delivery Optimization, reserved storage) are gated on build 26200, need administrator rights, write the documented values, and undo restores old values or deletes new ones; reserved storage calls DISM with the right state and handles already-disabled/unknown/denied output |
+| Windows 11 25H2/26H2 tweaks | `tests/test_optimize_2526.py` | The six new policies (AI components in one checkbox, Cloud Content, search, Start/widgets, Delivery Optimization, reserved storage) are gated on build 26200, need administrator rights, write the documented values, and undo restores old values or deletes new ones; reserved storage calls DISM with the right state and handles already-disabled/unknown/denied output |
 | `winapp2.ini` engine | `tests/test_apps_rules.py` | Parsing sections and keys, ignoring `ExecCmd`/`SpecialDetect`, broken `RegKey` entries counted, dangerous paths (protected system dirs, drive roots, personal folders, UNC, device prefixes) rejected before scanning, duplicate rules collapsed, credential sections and `Warning=` sections filtered out |
 | `RegKey` policy | `tests/test_registry.py` | Rule parsing, `HKCU`/elevated `HKLM`/`HKU\SID` rules, protected system and startup branches denied together with their parents, Swept's own settings protected, `WOW6432Node` not bypassing the deny list, bad rule dicts rejected |
 | Registry backups | `tests/test_backup.py` | The `.reg` snapshot and the append-only JSONL journal are written in full, appending never follows a reparse target, nothing touches the file before the first write, no temp files are left behind |
@@ -124,7 +125,7 @@ Stated plainly, because this is the list that matters:
 * **The DISM and `powercfg` wrappers.** The argument vectors are built with `shell=False`
   and `ResetBase` is never passed, and the new tweaks are tested against stubbed
   `_run`/`winreg`; nothing runs a real DISM or `powercfg` call in the suite.
-* **The 19 tweaks on a real system.** Each is applied on a VM and reverted by hand.
+* **The 18 tweaks on a real system.** Each is applied on a VM and reverted by hand.
 * **Elevation.** Whether the app behaves correctly when UAC is declined is checked
   manually and only on one machine.
 * **Windows 10.** Development and testing happen on Windows 11. Windows 10 is supported
