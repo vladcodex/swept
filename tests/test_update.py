@@ -20,7 +20,8 @@ class TestParseVersion:
         ("Swept 1.5.0 — new stuff", (1, 5, 0)),
         ("Release 2024-01-05 v1.5.0", (1, 5, 0)),
         ("1.5.0-beta.2", (1, 5, 0)),
-        ("1.5.0.1", (1, 5, 0)),
+        ("1.5.0.1", (1, 5, 0, 1)),
+        ("v1.5.6.1", (1, 5, 6, 1)),
     ])
     def test_understands_common_shapes(self, text, expected):
         assert update.parse_version(text) == expected
@@ -44,6 +45,15 @@ class TestIsNewer:
     def test_missing_parts_are_zero(self):
         assert update.is_newer("1.5.1", "1.5") is True
         assert update.is_newer("1.5", "1.5.0") is False
+
+    def test_fourth_part_is_compared(self):
+        # Патч-релиз 1.5.6.1 должен считаться новее 1.5.6, иначе плашка
+        # обновления не покажется пользователям трёхчастной сборки.
+        assert update.is_newer("1.5.6.1", "1.5.6") is True
+        assert update.is_newer("1.5.6", "1.5.6.1") is False
+        assert update.is_newer("1.5.6.1", "1.5.6.1") is False
+        assert update.is_newer("1.5.6.2", "1.5.6.1") is True
+        assert update.is_newer("1.6.0", "1.5.6.1") is True
 
     def test_empty_latest_is_never_newer(self):
         assert update.is_newer("", "1.5.0") is False

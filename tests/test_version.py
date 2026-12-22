@@ -17,7 +17,10 @@ import cleaner_version as version
 
 def test_version_text_matches_tuple():
     assert version.VERSION_TEXT == "v" + version.VERSION
-    assert ".".join(str(part) for part in version.VERSION_TUPLE[:3]) == version.VERSION
+    full = ".".join(str(part) for part in version.VERSION_TUPLE)
+    # VERSION — либо полная четырёхчастная строка, либо трёхчастная без
+    # хвостового нуля (старый стиль "1.5.6" при tuple (1, 5, 6, 0)).
+    assert full == version.VERSION or full == version.VERSION + ".0"
 
 
 def test_interface_shows_the_same_version():
@@ -25,16 +28,16 @@ def test_interface_shows_the_same_version():
 
 
 def test_update_fallback_uses_the_same_version():
-    # current_version() всегда отдаёт три числа (как parse_version), поэтому
-    # запасное значение — первые три части четырёхчастной версии exe.
-    assert update.FALLBACK_VERSION == version.VERSION_TUPLE[:3]
+    # current_version() отдаёт столько же чисел, сколько VERSION_TUPLE,
+    # поэтому запасное значение — та же четырёхчастная версия.
+    assert update.FALLBACK_VERSION == tuple(version.VERSION_TUPLE)
 
 
 def test_current_version_parses_interface_string():
     # Кэш сбрасываем: тест может идти после смены языка в другом тесте.
     update.current_version.cache_clear()
-    assert update.current_version() == version.VERSION_TUPLE[:3]
-    assert len(update.current_version()) == 3
+    assert update.current_version() == tuple(version.VERSION_TUPLE)
+    assert len(update.current_version()) == len(version.VERSION_TUPLE)
     update.current_version.cache_clear()
 
 

@@ -11,14 +11,14 @@
 ;         "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\setup.iss
 ;       or open installer\setup.iss in Inno Setup and press Build -> Compile.
 ;
-;  Result: dist\Swept-Setup-1.5.6.exe
+;  Result: dist\Swept-Setup-1.5.6.1.exe
 ;
 ;  Important: dist\Swept\ must exist before compiling
 ;  (python build.py --onedir), otherwise compilation fails at the [Files] step.
 ; ============================================================================
 
 #define MyAppName "Swept"
-#define MyAppVersion "1.5.6"
+#define MyAppVersion "1.5.6.1"
 #define MyAppPublisher "Vladcodex"
 #define MyAppURL "https://github.com/vladcodex/swept"
 #define MyAppExeName "Swept.exe"
@@ -36,7 +36,7 @@ AppCopyright=Copyright (c) 2026 {#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-VersionInfoVersion={#MyAppVersion}.0
+VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright=Copyright (c) 2026 {#MyAppPublisher}
 VersionInfoDescription=Swept Setup
